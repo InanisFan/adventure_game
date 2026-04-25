@@ -1,0 +1,3190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校招大冒险 - Campus Recruitment Adventure</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.70.0/phaser.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0, 217, 255, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00d9ff;
+            font-size: 24px;
+            z-index: 1000;
+        }
+
+        .error {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ef4444;
+            font-size: 18px;
+            text-align: center;
+            max-width: 80%;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="loading" id="loading">⏳ 正在加载游戏资源...</div>
+    </div>
+
+    <script>
+window.addEventListener('error', function(e) {
+    console.error('JavaScript 错误:', e.message);
+    const loading = document.getElementById('loading');
+    if (loading) {
+        loading.className = 'error';
+        loading.innerHTML = `❌ 游戏加载失败<br><br>错误信息：${e.message}<br><br>请按 F12 打开开发者工具查看详细错误`;
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(initGame, 100);
+});
+
+function initGame() {
+    try {
+        if (typeof Phaser === 'undefined') {
+            throw new Error('Phaser 库未加载成功，请检查网络连接');
+        }
+
+        document.getElementById('loading').style.display = 'none';
+
+class BootScene extends Phaser.Scene {
+    constructor() {
+        super({ key: 'BootScene' })
+    }
+
+    preload() {
+        const width = this.cameras.main.width
+        const height = this.cameras.main.height
+
+        const progressBar = this.add.graphics()
+        const progressBox = this.add.graphics()
+        progressBox.fillStyle(0x222222, 0.8)
+        progressBox.fillRect(width / 2 - 160, height / 2 - 25, 320, 50)
+
+        const loadingText = this.add.text(width / 2, height / 2 - 50, '加载中...', {
+            font: '20px Arial',
+            fill: '#ffffff'
+        }).setOrigin(0.5)
+
+        this.load.on('progress', (value) => {
+            progressBar.clear()
+            progressBar.fillStyle(0x00d9ff, 1)
+            progressBar.fillRect(width / 2 - 150, height / 2 - 15, 300 * value, 30)
+        })
+
+        this.load.on('complete', () => {
+            progressBar.destroy()
+            progressBox.destroy()
+            loadingText.destroy()
+        })
+
+        this.load.image('player_idle', 'assets/images/player_idle.png')
+        this.load.image('player_run1', 'assets/images/player_run1.png')
+        this.load.image('player_run2', 'assets/images/player_run2.png')
+        this.load.image('player_win', 'assets/images/player_win.png')
+        this.load.image('player_hurt', 'assets/images/player_hurt.png')
+        
+        this.load.image('bg_sky', 'assets/images/bg_sky.png')
+        this.load.image('bg_silhouette', 'assets/images/bg_silhouette.png')
+        this.load.image('bg_buildings', 'assets/images/bg_buildings.png')
+        
+        this.createGameAssets()
+    }
+
+    create() {
+        this.createAnimations()
+        this.scene.start('MenuScene')
+    }
+
+    createGameAssets() {
+        this.createPlatformTextures()
+        this.createEnemyTextures()
+        this.createCollectibleTextures()
+        this.createUITextures()
+    }
+
+    createAnimations() {
+        this.anims.create({
+            key: 'player_run',
+            frames: [
+                { key: 'player_run1' },
+                { key: 'player_run2' }
+            ],
+            frameRate: 12,
+            repeat: -1
+        })
+    }
+
+    createPlatformTextures() {
+        const graphics = this.make.graphics({ x: 0, y: 0, add: false })
+
+        graphics.fillStyle(0x00d9ff, 1)
+        graphics.fillRoundedRect(0, 0, 64, 20, 4)
+        graphics.lineStyle(2, 0xffffff, 0.5)
+        graphics.strokeRoundedRect(0, 0, 64, 20, 4)
+
+        graphics.generateTexture('platform', 64, 20)
+        graphics.clear()
+
+        graphics.fillStyle(0xa855f7, 1)
+        graphics.fillRoundedRect(0, 0, 128, 20, 4)
+        graphics.lineStyle(2, 0xffffff, 0.5)
+        graphics.strokeRoundedRect(0, 0, 128, 20, 4)
+
+        graphics.generateTexture('platform_long', 128, 20)
+        graphics.clear()
+
+        graphics.fillStyle(0xec4899, 1)
+        graphics.fillRoundedRect(0, 0, 200, 25, 6)
+        graphics.lineStyle(3, 0xffffff, 0.6)
+        graphics.strokeRoundedRect(0, 0, 200, 25, 6)
+
+        graphics.generateTexture('platform_ground', 200, 25)
+        graphics.clear()
+
+        graphics.fillStyle(0xfbbf24, 1)
+        graphics.fillRoundedRect(0, 0, 80, 30, 8)
+        graphics.lineStyle(3, 0xffd700, 1)
+        graphics.strokeRoundedRect(0, 0, 80, 30, 8)
+
+        graphics.generateTexture('goal', 80, 30)
+        graphics.clear()
+    }
+
+    createEnemyTextures() {
+        const graphics = this.make.graphics({ x: 0, y: 0, add: false })
+
+        // 加载 HR 飞行状态贴图（使用相对路径）
+        this.load.image('enemy_hr_idle', 'assets/images/enemy_hr_idle.png')
+        
+        // 加载 HR 攻击状态贴图
+        this.load.image('enemy_hr_attack', 'assets/images/enemy_hr_attack.png')
+        
+        // 竞争者贴图（PNG 文件加载）
+        this.load.image('enemy_chaser_idle', 'assets/images/enemy_chaser_idle.png')
+        this.load.image('enemy_chaser_run', 'assets/images/enemy_chaser_run.png')
+        this.load.image('enemy_chaser_attack', 'assets/images/enemy_chaser_attack.png')
+        
+        // 地刺贴图（PNG 文件加载）
+        this.load.image('enemy_spike_idle', 'assets/images/enemy_spike_idle.png')
+        this.load.image('enemy_spike_attack', 'assets/images/enemy_spike_attack.png')
+        
+        // 保留旧的 enemy_hr 纹理（兼容）
+        graphics.fillStyle(0xef4444, 1)
+        graphics.fillRoundedRect(0, 5, 36, 42, 6)
+
+        graphics.fillStyle(0x1f2937, 1)
+        graphics.fillRect(6, 0, 24, 12)
+
+        graphics.fillStyle(0xfffbeb, 1)
+        graphics.fillCircle(12, 14, 5)
+        graphics.fillCircle(24, 14, 5)
+
+        graphics.fillStyle(0x000000, 1)
+        graphics.fillRect(10, 13, 3, 3)
+        graphics.fillRect(22, 13, 3, 3)
+
+        graphics.lineStyle(2, 0x000000, 1)
+        graphics.beginPath()
+        graphics.moveTo(14, 21)
+        graphics.lineTo(22, 21)
+        graphics.strokePath()
+
+        graphics.fillStyle(0xdc2626, 1)
+        graphics.fillRect(4, 47, 28, 6)
+        graphics.fillRect(0, 35, 6, 15)
+        graphics.fillRect(30, 35, 6, 15)
+
+        graphics.generateTexture('enemy_hr_old', 36, 53)
+        graphics.clear()
+
+        graphics.fillStyle(0xeab308, 1)
+        graphics.fillRect(0, 0, 40, 40)
+        graphics.lineStyle(3, 0x000000, 1)
+        graphics.strokeRect(0, 0, 40, 40)
+
+        graphics.generateTexture('enemy_exam', 40, 40)
+        graphics.clear()
+
+        graphics.fillStyle(0xf97316, 1)
+        graphics.fillCircle(20, 20, 18)
+
+        graphics.fillStyle(0xfffbeb, 1)
+        graphics.fillCircle(14, 14, 5)
+        graphics.fillCircle(26, 14, 5)
+
+        graphics.fillStyle(0x000000, 1)
+        graphics.fillRect(12, 13, 3, 3)
+        graphics.fillRect(24, 13, 3, 3)
+
+        graphics.lineStyle(2, 0x000000, 1)
+        graphics.beginPath()
+        graphics.moveTo(14, 22)
+        graphics.lineTo(26, 22)
+        graphics.strokePath()
+
+        graphics.generateTexture('enemy_rival', 40, 40)
+        graphics.clear()
+    }
+
+    createCollectibleTextures() {
+        const graphics = this.make.graphics({ x: 0, y: 0, add: false })
+
+        graphics.fillStyle(0xfbbf24, 1)
+        graphics.fillRoundedRect(8, 0, 24, 32, 3)
+        graphics.lineStyle(2, 0xffd700, 1)
+        graphics.strokeRoundedRect(8, 0, 24, 32, 3)
+
+        graphics.fillStyle(0xffffff, 1)
+        graphics.fillTriangle(12, 6, 28, 6, 20, 14)
+
+        graphics.fillStyle(0xef4444, 1)
+        graphics.fillRect(14, 18, 12, 2)
+
+        graphics.generateTexture('item_invite', 40, 36)
+        graphics.clear()
+
+        graphics.fillStyle(0xfbbf24, 1)
+        graphics.fillCircle(16, 16, 14)
+        graphics.lineStyle(2, 0xffd700, 1)
+        graphics.strokeCircle(16, 16, 14)
+
+        graphics.generateTexture('item_coin', 32, 32)
+        graphics.clear()
+
+        graphics.fillStyle(0xec4899, 1)
+        graphics.fillRoundedRect(4, 0, 24, 28, 6)
+        graphics.lineStyle(2, 0xbe185d, 1)
+        graphics.strokeRoundedRect(4, 0, 24, 28, 6)
+
+        graphics.generateTexture('item_health', 32, 32)
+        graphics.clear()
+
+        graphics.fillStyle(0x22c55e, 1)
+        graphics.fillCircle(16, 16, 14)
+        graphics.lineStyle(2, 0x16a34a, 1)
+        graphics.strokeCircle(16, 16, 14)
+
+        graphics.generateTexture('item_speed', 32, 32)
+        graphics.clear()
+    }
+
+    createUITextures() {
+        const graphics = this.make.graphics({ x: 0, y: 0, add: false })
+
+        graphics.fillStyle(0xef4444, 1)
+        graphics.fillCircle(12, 12, 10)
+        graphics.fillStyle(0xffffff, 1)
+        graphics.fillCircle(8, 8, 3)
+
+        graphics.generateTexture('heart_full', 24, 24)
+        graphics.clear()
+
+        graphics.fillStyle(0x374151, 1)
+        graphics.fillCircle(12, 12, 10)
+        graphics.lineStyle(2, 0x6b7280, 1)
+        graphics.strokeCircle(12, 12, 10)
+        graphics.lineStyle(2, 0x6b7280, 1)
+        graphics.beginPath()
+        graphics.moveTo(12, 4)
+        graphics.lineTo(12, 20)
+        graphics.strokePath()
+
+        graphics.generateTexture('heart_empty', 24, 24)
+        graphics.clear()
+    }
+}
+
+class MenuScene extends Phaser.Scene {
+    constructor() {
+        super({ key: 'MenuScene' })
+    }
+
+    create() {
+        const width = this.cameras.main.width
+        const height = this.cameras.main.height
+
+        this.createBackground(width, height)
+        this.createTitle(width)
+        this.createStartButton(width, height)
+        this.createInstructions(width, height)
+        this.createAnimations()
+    }
+
+    createBackground(width, height) {
+        // 三层静态背景（菜单场景不需要滚动）
+        
+        // 第一层：天空背景（铺满整个画面）
+        const skyBg = this.add.image(width / 2, height / 2, 'bg_sky')
+        skyBg.setDisplaySize(width, height)
+        skyBg.setDepth(-300)
+        
+        // 第二层：城市剪影（下方 2/5 处）
+        const silhouetteHeight = height * (2/5)
+        const silhouetteBg = this.add.image(width / 2, height, 'bg_silhouette')
+        silhouetteBg.setOrigin(0.5, 1)
+        silhouetteBg.setDisplaySize(3410, silhouetteHeight)
+        silhouetteBg.setDepth(-200)
+        
+        // 第三层：城市建筑（最下方 1/5 处）
+        const buildingHeight = height * (1/5)
+        const buildingsBg = this.add.image(width / 2, height, 'bg_buildings')
+        buildingsBg.setOrigin(0.5, 1)
+        buildingsBg.setDisplaySize(3219, buildingHeight)
+        buildingsBg.setDepth(-100)
+    }
+
+    createTitle(width) {
+        const titleText = this.add.text(width / 2, 120, '🎓 校招大冒险 🎓', {
+            fontSize: '64px',
+            fontFamily: 'Arial',
+            color: '#00d9ff',
+            stroke: '#000000',
+            strokeThickness: 6,
+            shadow: {
+                offsetX: 3,
+                offsetY: 3,
+                color: '#000000',
+                blur: 5,
+                fill: true
+            }
+        }).setOrigin(0.5)
+
+        this.tweens.add({
+            targets: titleText,
+            scaleY: 1.05,
+            scaleX: 1.02,
+            duration: 1000,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+        })
+
+        const subtitleText = this.add.text(width / 2, 190, 'Campus Recruitment Adventure', {
+            fontSize: '24px',
+            fontFamily: 'Arial',
+            color: '#f97316',
+            fontStyle: 'italic'
+        }).setOrigin(0.5)
+    }
+
+    createStartButton(width, height) {
+        const buttonY = height / 2 + 30
+        const buttonX = width / 2
+
+        const buttonBg = this.add.graphics()
+        buttonBg.fillStyle(0x00d9ff, 1)
+        buttonBg.fillRect(buttonX - 140, buttonY - 35, 280, 70)
+        buttonBg.setDepth(100)
+
+        const buttonText = this.add.text(buttonX, buttonY, '🚀 开始游戏', {
+            fontSize: '36px',
+            fontFamily: 'Arial',
+            color: '#ffffff',
+            fontStyle: 'bold'
+        }).setOrigin(0.5)
+        buttonText.setDepth(101)
+
+        const buttonZone = this.add.zone(buttonX, buttonY, 280, 70)
+        buttonZone.setInteractive({ useHandCursor: true })
+        buttonZone.setDepth(102)
+
+        let isHovered = false
+
+        buttonZone.on('pointerover', () => {
+            if (!isHovered) {
+                isHovered = true
+                buttonBg.clear()
+                buttonBg.fillStyle(0xec4899, 1)
+                buttonBg.fillRect(buttonX - 140, buttonY - 35, 280, 70)
+                buttonBg.setDepth(100)
+
+                this.tweens.add({
+                    targets: buttonText,
+                    scaleX: 1.05,
+                    scaleY: 1.05,
+                    duration: 100,
+                    ease: 'Sine.easeOut'
+                })
+            }
+        })
+
+        buttonZone.on('pointerout', () => {
+            isHovered = false
+            buttonBg.clear()
+            buttonBg.fillStyle(0x00d9ff, 1)
+            buttonBg.fillRect(buttonX - 140, buttonY - 35, 280, 70)
+            buttonBg.setDepth(100)
+
+            this.tweens.add({
+                targets: buttonText,
+                scaleX: 1,
+                scaleY: 1,
+                duration: 100,
+                ease: 'Sine.easeOut'
+            })
+        })
+
+        buttonZone.on('pointerdown', () => {
+            this.cameras.main.fade(500, 0, 0, 0)
+
+            this.time.delayedCall(500, () => {
+                this.scene.start('GameScene')
+            })
+        })
+    }
+
+    createInstructions(width, height) {
+        const instructions = [
+            '🎮 操作说明：',
+            '⬅️ ➡️ 或 A/D - 移动',
+            '空格/W/↑ - 跳跃（支持二段跳）',
+            'Shift - 冲刺（冷却 10 秒）',
+            '',
+            '🎯 游戏目标：',
+            '收集 ✉️ 面试邀请，躲避 👔 敌人，到达 🏆 OFFER！'
+        ]
+
+        const startY = height / 2 + 130
+
+        instructions.forEach((text, index) => {
+            this.add.text(width / 2, startY + index * 32, text, {
+                fontSize: index === 0 || index === 5 ? '22px' : '18px',
+                fontFamily: 'Arial',
+                color: index === 0 || index === 5 ? '#fbbf24' : '#94a3b8',
+                fontStyle: index === 0 || index === 5 ? 'bold' : 'normal'
+            }).setOrigin(0.5)
+        })
+    }
+
+    createAnimations() {
+        const playerPreview = this.add.image(this.cameras.main.width / 2, 320, 'player_idle')
+
+        this.tweens.add({
+            targets: playerPreview,
+            y: 290,
+            duration: 800,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+        })
+    }
+}
+
+class GameScene extends Phaser.Scene {
+    constructor() {
+        super({ key: 'GameScene' })
+        this.player = null
+        this.platforms = null
+        this.cursors = null
+        this.wasd = null
+        this.score = 0
+        this.health = 3
+        this.isInvincible = false
+        this.canDoubleJump = true
+        this.dashCooldown = 0
+        this.gameWon = false
+        this.enemyBullets = null
+        
+        // 强制卷轴系统
+        this.cameraScrollSpeed = 180  // 像素/秒（中速档）
+        this.cameraStarted = false
+        this.cameraDistance = 4000  // 关卡总长度
+        this.playerFixedXRatio = 1/3  // 角色固定在屏幕 1/3 处
+        
+        // 平台生成系统
+        this.platformGenerator = null
+        this.lastPlatformX = 0
+        this.lastPlatformY = 600
+        this.lastPlatformType = null
+        this.platformTypes = ['standard', 'safe', 'challenge', 'combo', 'moving']
+        
+        // 出屏管理
+        this.destroyBoundary = -200  // 左边缘外 200px 销毁
+        this.generateBoundary = 1000  // 右边缘外 1000px 生成
+        
+        // 多关卡配置
+        this.levelConfigs = [
+            {
+                level: 1,
+                name: "新手村 - 初入职场",
+                distance: 3000,
+                scrollSpeed: 120,
+                platformGap: { min: 100, max: 160 },
+                platformRepulsion: 0.8,
+                itemCount: { min: 5, max: 10 },
+                enemyCount: { min: 3, max: 5 }
+            },
+            {
+                level: 2,
+                name: "进阶 - 职场竞争",
+                distance: 4000,
+                scrollSpeed: 180,
+                platformGap: { min: 140, max: 220 },
+                platformRepulsion: 0.5,
+                itemCount: { min: 10, max: 15 },
+                enemyCount: { min: 8, max: 12 }
+            },
+            {
+                level: 3,
+                name: "地狱 - KPI 考核",
+                distance: 5000,
+                scrollSpeed: 250,
+                platformGap: { min: 180, max: 300 },
+                platformRepulsion: 0.2,
+                itemCount: { min: 15, max: 20 },
+                enemyCount: { min: 15, max: 20 }
+            }
+        ]
+        
+        // 当前关卡（默认第 1 关）
+        this.currentLevel = this.levelConfigs[0]
+        
+        // 相斥区域列表
+        this.exclusionZones = []
+        
+        // 玩家最大跳跃高度（用于道具生成）
+        this.playerMaxJumpHeight = 103  // 计算得出
+        
+        // 重新开始标志
+        this.gameData = null
+        
+        // 帧计数器（用于调试）
+        this.frameCount = 0
+    }
+    
+    init(data) {
+        // 接收重新启动标志
+        this.gameData = data || null
+    }
+
+    create() {
+        console.log('=== GameScene create() 开始 ===')
+        console.log('this.cameras.main:', this.cameras.main)
+        console.log('this.cameraDistance:', this.cameraDistance)
+        console.log('this.currentLevel:', this.currentLevel)
+        
+        // 重置所有游戏状态（修复再玩一次血量问题）
+        this.health = 3
+        this.score = 0
+        this.isInvincible = false
+        this.isHurt = false
+        this.canDoubleJump = true
+        this.dashCooldown = 0
+        this.gameWon = false
+        this.cameraStarted = false
+        this.enemyBullets = null
+        this.exclusionZones = []
+        
+        console.log('游戏状态已重置：血量=', this.health, '无敌=', this.isInvincible)
+        
+        const width = this.cameras.main.width
+        const height = this.cameras.main.height
+        
+        console.log('游戏尺寸:', width, 'x', height)
+        
+        this.gameWidth = width
+        this.gameHeight = height
+
+        console.log('正在创建背景...')
+        this.createBackground(width, height)
+        console.log('背景创建完成')
+        
+        console.log('正在设置摄像机...')
+        this.setupCamera()
+        console.log('摄像机设置完成，cameraDistance:', this.cameraDistance, 'cameraScrollSpeed:', this.cameraScrollSpeed)
+        
+        console.log('正在创建玩家...')
+        this.createPlayer()
+        console.log('玩家创建完成，位置:', this.player.x, this.player.y)
+        
+        console.log('正在初始化平台生成器...')
+        this.initPlatformGenerator()
+        console.log('平台生成器初始化完成')
+        
+        // 立即设置玩家与平台的碰撞（防止玩家掉落）
+        console.log('设置玩家与平台的碰撞...')
+        this.physics.add.collider(this.player, this.platforms)
+        console.log('碰撞设置完成')
+        
+        console.log('正在设置控制...')
+        this.setupControls()
+        console.log('控制设置完成')
+        
+        console.log('正在创建 HUD...')
+        this.createHUD()
+        console.log('HUD 创建完成')
+
+        console.log('正在淡入摄像机...')
+        this.cameras.main.fadeIn(500)
+        console.log('摄像机淡入开始')
+        
+        // 立即启动卷轴，并生成所有道具和怪物
+        this.cameraStarted = true
+        console.log('cameraStarted = true (立即启动)')
+        
+        // 预先生成所有平台（确保终点生成在最后一个平台上）
+        console.log('正在预先生成所有平台...')
+        this.preGenerateAllPlatforms()
+        console.log('平台生成完成')
+        
+        // 先生成终点平台
+        console.log('正在生成终点平台...')
+        this.generateGoalPlatform()
+        console.log('终点平台生成完成')
+        
+        // 再生成道具和敌人
+        console.log('正在生成道具和敌人...')
+        this.generateItemsAndEnemies()
+        console.log('道具和敌人生成完成')
+        
+        // 最后设置碰撞（确保所有对象都已生成）
+        console.log('正在设置碰撞...')
+        this.setupCollisions()
+        console.log('碰撞设置完成')
+        console.log('=== GameScene create() 完成 ===')
+    }
+
+    createBackground(width, height) {
+        // 三层视差滚动背景
+        this.bgLayers = []
+        
+        // 第一层：天空背景（固定不动，铺满整个画面）
+        const skyBg = this.add.image(0, 0, 'bg_sky')
+        skyBg.setOrigin(0, 0)
+        skyBg.setDisplaySize(width, height)
+        skyBg.setScrollFactor(0)
+        skyBg.setDepth(-300)
+        // 天空层不加入 bgLayers 数组，不需要移动
+        
+        // 第二层：城市剪影（中间层，底部对齐屏幕底部，视差滚动）
+        const silhouetteHeight = height * (2/5)
+        const silhouetteBg = this.add.tileSprite(0, height, 3410, silhouetteHeight, 'bg_silhouette')
+        silhouetteBg.setOrigin(0, 1)
+        silhouetteBg.setScrollFactor(0)
+        silhouetteBg.setDepth(-200)
+        this.bgLayers.push({ sprite: silhouetteBg, speed: 0.5 })
+        
+        // 第三层：城市建筑（最近，移动最快，底部对齐屏幕底部，视差滚动）
+        const buildingHeight = height * (1/5)
+        const buildingsBg = this.add.tileSprite(0, height, 3219, buildingHeight, 'bg_buildings')
+        buildingsBg.setOrigin(0, 1)
+        buildingsBg.setScrollFactor(0)
+        buildingsBg.setDepth(-100)
+        this.bgLayers.push({ sprite: buildingsBg, speed: 0.8 })
+    }
+
+    createPlatforms() {
+        this.platforms = this.physics.add.staticGroup()
+
+        this.platforms.create(400, 720, 'platform_ground').setScale(3).refreshBody()
+        this.platforms.create(200, 580, 'platform_long').refreshBody()
+        this.platforms.create(550, 480, 'platform').refreshBody()
+        this.platforms.create(750, 380, 'platform_long').refreshBody()
+        this.platforms.create(950, 300, 'platform').refreshBody()
+        this.platforms.create(1150, 220, 'platform_long').refreshBody()
+        this.platforms.create(1350, 140, 'platform').refreshBody()
+    }
+
+    createPlayer() {
+        // 角色固定在屏幕左侧 1/3 处
+        const fixedX = this.gameWidth * this.playerFixedXRatio
+        const fixedY = 602  // 起始平台在 y=650，角色高度 48，所以站在平台上时 y=602
+        
+        this.player = this.physics.add.sprite(fixedX, fixedY, 'player_idle')
+        this.player.setBounce(0.1)
+        this.player.setCollideWorldBounds(false)
+        this.player.body.setSize(32, 48)
+        this.player.setMaxVelocity(350, 600)
+        
+        this.playerState = 'idle'
+        this.isHurt = false
+    }
+
+    initPlatformGenerator() {
+        this.platforms = this.physics.add.staticGroup()
+        this.lastPlatformX = 0
+        this.exclusionZones = []  // 清空相斥区域
+        
+        // 预先生成起始平台（安全区域）- 固定在屏幕左侧 1/3 处
+        this.generateStartingPlatform()
+        
+        // 预生成 3-5 个平台作为缓冲
+        for (let i = 0; i < 5; i++) {
+            this.generateNextPlatform()
+        }
+    }
+    
+    preGenerateAllPlatforms() {
+        // 预先生成所有平台，确保终点生成在最后一个平台上
+        const totalDistance = this.currentLevel.distance
+        const generateX = totalDistance - 200  // 在终点前 200 像素停止
+        const maxPlatforms = 200  // 防止无限循环
+        let platformCount = 0
+        
+        console.log('开始预生成平台，总距离:', totalDistance)
+        
+        while (this.lastPlatformX < generateX && platformCount < maxPlatforms) {
+            this.generateNextPlatform()
+            platformCount++
+        }
+        
+        console.log('平台生成完成，最后平台位置:', this.lastPlatformX, '生成数量:', platformCount)
+    }
+
+    generateStartingPlatform() {
+        // 起始安全区域：标准平台，固定在屏幕左侧 1/3 处
+        // 屏幕宽度 1024，1/3 约等于 341，平台中心放在 300 位置
+        const platformX = 300
+        const platformY = 650  // 角色初始 y=600，平台在下方 50 像素
+        
+        // 创建标准平台（宽度 128 像素）
+        const startPlatform = this.platforms.create(platformX, platformY, 'platform_long')
+        startPlatform.setScale(1.5)  // 192 像素宽，足够角色站立
+        startPlatform.setTint(0x22c55e)  // 绿色表示安全
+        startPlatform.refreshBody()
+        
+        this.lastPlatformX = platformX + 96  // 平台右边缘
+    }
+
+    generateNextPlatform() {
+        // 根据关卡进度选择平台类型
+        const progress = this.cameras.main.scrollX / this.cameraDistance
+        const platformType = this.selectPlatformType(progress)
+        
+        // 计算平台间距（基于速度公式）
+        const gap = this.calculatePlatformGap(progress)
+        
+        // 生成平台
+        let platformX = this.lastPlatformX + gap
+        const platformY = this.calculatePlatformY(platformX)
+        
+        // 获取相斥距离
+        const repulsionDistance = this.getRepulsionDistance(platformType)
+        
+        // 检查是否在相斥区域内，如果是则调整位置
+        while (this.isInExclusionZone(platformX, 100)) {
+            platformX += 50  // 向右移动 50 像素
+        }
+        
+        this.createPlatformByType(platformType, platformX, platformY, repulsionDistance)
+        this.lastPlatformX = platformX
+    }
+
+    selectPlatformType(progress) {
+        // 5 段式关卡节奏（基于智能关卡设计）
+        const segment = this.getCurrentSegment(progress)
+        
+        // 基础权重
+        let weights = {
+            standard: 50,
+            safe: 20,
+            challenge: 20,
+            combo: 10,
+            moving: 0
+        }
+        
+        // 根据段落调整权重
+        if (segment.difficulty === 'easy') {
+            weights = { standard: 80, safe: 20, challenge: 0, combo: 0, moving: 0 }
+        } else if (segment.difficulty === 'medium') {
+            weights = { standard: 70, safe: 30, challenge: 0, combo: 0, moving: 0 }
+        } else if (segment.difficulty === 'challenge') {
+            weights = { standard: 50, safe: 20, challenge: 20, combo: 10, moving: 0 }
+        } else if (segment.difficulty === 'hard') {
+            weights = { standard: 30, safe: 10, challenge: 30, combo: 10, moving: 20 }
+        }
+        
+        // 避免连续相同类型（安全岛除外）
+        if (this.lastPlatformType === 'challenge' && Math.random() < 0.7) {
+            weights.safe += 30  // 增加安全岛权重
+        }
+        
+        // 根据权重随机选择
+        return this.weightedRandom(weights)
+    }
+
+    getCurrentSegment(progress) {
+        // 新多关卡系统：根据进度返回难度信息
+        // 前 20% 为简单，20-70% 为中等，70% 后为困难
+        if (progress < 0.2) {
+            return { difficulty: 'easy', start: 0, end: this.cameraDistance * 0.2 }
+        } else if (progress < 0.7) {
+            return { difficulty: 'medium', start: this.cameraDistance * 0.2, end: this.cameraDistance * 0.7 }
+        } else if (progress < 0.9) {
+            return { difficulty: 'challenge', start: this.cameraDistance * 0.7, end: this.cameraDistance * 0.9 }
+        } else {
+            return { difficulty: 'hard', start: this.cameraDistance * 0.9, end: this.cameraDistance }
+        }
+    }
+
+    weightedRandom(weights) {
+        const total = Object.values(weights).reduce((sum, val) => sum + val, 0)
+        let random = Math.random() * total
+        let cumulative = 0
+        
+        for (let [type, weight] of Object.entries(weights)) {
+            cumulative += weight
+            if (random <= cumulative) {
+                return type
+            }
+        }
+        
+        return 'standard'  // 默认
+    }
+
+    getRepulsionDistance(platformType) {
+        // 根据平台类型和关卡配置获取相斥距离
+        const baseRepulsion = this.currentLevel.platformRepulsion
+        
+        // 不同类型平台的相斥系数
+        const typeMultipliers = {
+            standard: 1.0,    // 标准平台：正常相斥
+            safe: 1.5,        // 安全岛：强相斥（避免密集长平台）
+            challenge: 0.8,   // 挑战跳：弱相斥（可以密集）
+            combo: 1.2,       // 连锁跳：中等相斥
+            moving: 1.3       // 移动平台：强相斥
+        }
+        
+        const multiplier = typeMultipliers[platformType] || 1.0
+        return 100 * baseRepulsion * multiplier  // 基础 100 像素相斥
+    }
+
+    isInExclusionZone(x, width) {
+        // 检查位置是否在相斥区域内
+        for (let zone of this.exclusionZones) {
+            if (x < zone.end && x + width > zone.start) {
+                return true
+            }
+        }
+        return false
+    }
+
+    addExclusionZone(x, width, repulsionDistance) {
+        // 添加相斥区域
+        const zone = {
+            start: x - repulsionDistance,
+            end: x + width + repulsionDistance
+        }
+        this.exclusionZones.push(zone)
+        this.cleanupExclusionZones()
+    }
+
+    cleanupExclusionZones() {
+        // 清理离开屏幕的相斥区域
+        const cameraLeft = this.cameras.main.scrollX - 200
+        this.exclusionZones = this.exclusionZones.filter(zone => zone.end > cameraLeft)
+    }
+
+    calculatePlatformGap(progress) {
+        // 使用关卡配置的间距范围
+        const minGap = this.currentLevel.platformGap.min
+        const maxGap = this.currentLevel.platformGap.max
+        
+        // 在范围内随机生成间距
+        const baseGap = Phaser.Math.Between(minGap, maxGap)
+        
+        // 根据关卡进度略微调整（后期稍微增大间距）
+        const progressMultiplier = 1 + progress * 0.3  // 最大增加 30%
+        
+        return baseGap * progressMultiplier
+    }
+
+    calculatePlatformY(x) {
+        // 根据关卡进度和随机性计算 Y 位置
+        const baseY = 600
+        const variation = 100
+        return baseY + (Math.random() - 0.5) * 2 * variation
+    }
+
+    createPlatformByType(type, x, y, repulsionDistance) {
+        let platform
+        
+        switch (type) {
+            case 'standard':
+                // 标准平台：80-120 像素宽
+                const standardWidth = 80 + Math.random() * 40
+                platform = this.platforms.create(x, y, 'platform')
+                platform.setScale(standardWidth / 64)
+                platform.setTint(0x64748b)  // 灰色
+                break
+                
+            case 'safe':
+                // 安全岛：200-300 像素宽
+                const safeWidth = 200 + Math.random() * 100
+                platform = this.platforms.create(x, y, 'platform_long')
+                platform.setScale(safeWidth / 192)
+                platform.setTint(0x22c55e)  // 绿色
+                break
+                
+            case 'challenge':
+                // 挑战跳：30-50 像素宽
+                const challengeWidth = 30 + Math.random() * 20
+                platform = this.platforms.create(x, y, 'platform')
+                platform.setScale(challengeWidth / 64)
+                platform.setTint(0xf59e0b)  // 黄色
+                break
+                
+            case 'combo':
+                // 连锁跳：3-5 个小平台
+                const comboCount = 3 + Math.floor(Math.random() * 3)
+                const comboWidth = 40
+                const comboGap = 60
+                
+                for (let i = 0; i < comboCount; i++) {
+                    const comboX = x + i * (comboWidth + comboGap)
+                    const comboY = y - i * 30  // 阶梯上升
+                    const comboPlatform = this.platforms.create(comboX, comboY, 'platform')
+                    comboPlatform.setScale(comboWidth / 64)
+                    comboPlatform.setTint(0x3b82f6)  // 蓝色渐变
+                    comboPlatform.platformType = 'combo'
+                }
+                // 为连锁跳添加相斥区域
+                this.addExclusionZone(x, (comboWidth + comboGap) * comboCount, repulsionDistance)
+                return  // 已经创建了多个平台，直接返回
+                
+            case 'moving':
+                // 移动平台
+                const movingWidth = 80
+                platform = this.platforms.create(x, y, 'platform')
+                platform.setScale(movingWidth / 64)
+                platform.setTint(0xef4444)  // 红色
+                platform.platformType = 'moving'
+                platform.moveRange = 100
+                platform.moveSpeed = 50
+                platform.startX = x
+                break
+        }
+        
+        if (platform) {
+            platform.refreshBody()
+            platform.platformType = type
+            // 添加相斥区域
+            const platformWidth = platform.displayWidth
+            this.addExclusionZone(x, platformWidth, repulsionDistance)
+        }
+    }
+
+    generateGoalPlatform() {
+        // 获取最后一个平台
+        const platforms = this.platforms.getChildren()
+        if (platforms.length === 0) {
+            console.error('没有平台可以生成终点！')
+            return
+        }
+        
+        const lastPlatform = platforms[platforms.length - 1]
+        const lastPlatformX = lastPlatform.x
+        const lastPlatformY = lastPlatform.y
+        
+        // 终点方块独立生成在最后一个平台上，不依附于其他方块
+        // 生成在最后一个平台的中心位置
+        const goalX = lastPlatformX
+        const goalY = lastPlatformY - 50  // 在平台上方
+        
+        console.log('终点生成：lastPlatformX=', lastPlatformX, 'goalX=', goalX)
+        
+        // 在最后一个平台上生成 Offer 标志（不需要额外的平台）
+        this.goal = this.physics.add.staticSprite(goalX, goalY, 'goal')
+        this.goal.body.setSize(76, 26)
+        
+        // 添加闪光效果
+        this.tweens.add({
+            targets: this.goal,
+            scaleX: 1.1,
+            scaleY: 1.1,
+            duration: 600,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+        })
+        
+        console.log('终点生成在最后一个平台上:', goalX, goalY)
+    }
+
+    generateItemsAndEnemies() {
+        this.collectibles = this.physics.add.group()
+        this.enemies = this.physics.add.group()
+        this.enemyBullets = this.physics.add.group()
+        
+        // 获取所有平台
+        const platforms = this.platforms.getChildren()
+        
+        console.log('=== 开始生成敌人和道具 ===')
+        console.log('平台总数:', platforms.length, '关卡长度:', this.cameraDistance)
+        
+        // 生成道具
+        this.generateItemsOnPlatforms(platforms)
+        
+        // 根据关卡长度计算敌人生成
+        this.generateEnemiesByLevelLength(platforms)
+        
+        // 设置过程中随机生成敌人的计时器（降低概率）
+        this.setupEnemySpawner()
+        
+        console.log('=== 敌人和道具生成完成 ===')
+    }
+    
+    generateEnemiesByLevelLength(platforms) {
+        // 根据关卡长度设计敌人生成量 - 均匀分布，无数量上限
+        // 原则：每个平台都有概率生成敌人，但保持最小间距避免扎堆
+        const levelLength = this.cameraDistance
+        const platformCount = platforms.length
+        
+        console.log('=== 开始生成敌人，关卡长度:', levelLength, '平台数量:', platformCount, '===')
+        
+        // 最小敌人生成间距（像素）- 防止扎堆的关键
+        const minDistanceBetweenEnemies = 350
+        
+        // 记录已生成的敌人位置
+        const spawnedPositions = []
+        
+        // 遍历所有平台，每个平台都有概率生成敌人（排除第一个和最后一个）
+        for (let i = 0; i < platforms.length; i++) {
+            const platform = platforms[i]
+            if (!platform || !platform.active) continue
+            
+            // 跳过第一个和最后一个平台
+            if (i === 0 || i === platforms.length - 1) {
+                console.log('跳过第', i, '个平台（安全区）')
+                continue
+            }
+            
+            // 检查与已生成敌人的距离
+            let tooClose = false
+            for (let spawnedX of spawnedPositions) {
+                if (Math.abs(platform.x - spawnedX) < minDistanceBetweenEnemies) {
+                    tooClose = true
+                    break
+                }
+            }
+            
+            // 如果距离合适，有 60% 概率生成敌人
+            if (!tooClose && Math.random() < 0.6) {
+                // 随机选择敌人类型
+                const randomType = Phaser.Math.Between(0, 2)
+                if (randomType === 0) {
+                    this.createSpikeEnemy(platform)
+                } else if (randomType === 1) {
+                    this.createBouncingEnemy(platform)
+                } else {
+                    this.createChasingEnemy(platform)
+                }
+                spawnedPositions.push(platform.x)
+                const percent = (platform.x / levelLength * 100).toFixed(1)
+                console.log('✅ 生成敌人，位置:', platform.x, '(', percent + '%)')
+            }
+        }
+        
+        console.log('=== 敌人生成完成，总共生成:', spawnedPositions.length, '个位置 ===')
+        console.log('敌人位置分布:', spawnedPositions.map(p => Math.round(p)).join(', '))
+        
+        // 统计各区域的敌人数量
+        const third1 = levelLength / 3
+        const third2 = levelLength * 2 / 3
+        const count1 = spawnedPositions.filter(p => p < third1).length
+        const count2 = spawnedPositions.filter(p => p >= third1 && p < third2).length
+        const count3 = spawnedPositions.filter(p => p >= third2).length
+        console.log('区域分布 - 前 1/3:', count1, '个 | 中 1/3:', count2, '个 | 后 1/3:', count3, '个')
+    }
+    
+    isEnemyTooClose(x, minDistance) {
+        // 检查指定位置附近是否已有敌人
+        const allEnemies = this.enemies.getChildren()
+        
+        for (let enemy of allEnemies) {
+            if (enemy && enemy.active) {
+                const distance = Math.abs(enemy.x - x)
+                if (distance < minDistance) {
+                    return true
+                }
+            }
+        }
+        
+        return false
+    }
+    
+    setupEnemySpawner() {
+        // 游戏过程中定期生成新敌人
+        this.enemySpawnTimer = this.time.addEvent({
+            delay: 5000,  // 每 5 秒生成一次
+            callback: () => {
+                this.randomSpawnEnemy()
+            },
+            loop: true
+        })
+    }
+    
+    randomSpawnEnemy() {
+        const platforms = this.platforms.getChildren()
+        if (platforms.length === 0) return
+        
+        // 获取当前摄像机位置
+        const cameraX = this.cameras.main.scrollX
+        const screenWidth = this.cameras.main.width
+        
+        // 只在屏幕右侧生成（玩家前方）
+        const spawnStartX = cameraX + screenWidth
+        const spawnEndX = cameraX + screenWidth * 2
+        
+        // 最小敌人生成间距（像素）
+        const minDistanceBetweenEnemies = 300
+        
+        console.log('随机生成敌人，摄像机位置:', cameraX, '生成范围:', spawnStartX, '-', spawnEndX)
+        
+        // 筛选出在生成范围内的平台（排除第一个和最后一个）
+        const availablePlatforms = platforms.filter((p, index) => 
+            p && p.active && 
+            p.x >= spawnStartX && 
+            p.x <= spawnEndX &&
+            index > 0 && index < platforms.length - 1  // 排除第一个和最后一个
+        )
+        
+        if (availablePlatforms.length === 0) {
+            console.log('没有可用平台生成敌人')
+            return
+        }
+        
+        // 随机选择一种敌人类型
+        const enemyTypes = ['spike', 'bouncing', 'chasing']
+        const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)]
+        
+        console.log('选择敌人类型:', randomType)
+        
+        // 根据类型生成敌人（先检查距离）
+        const platform = availablePlatforms[Math.floor(Math.random() * availablePlatforms.length)]
+        
+        // 检查与附近敌人的距离
+        const tooClose = this.isEnemyTooClose(platform.x, minDistanceBetweenEnemies)
+        
+        if (tooClose) {
+            console.log('随机生成敌人距离太近，跳过生成')
+            return
+        }
+        
+        if (randomType === 'spike') {
+            this.createSpikeEnemy(platform, 'random')  // 随机选择一端
+        } else if (randomType === 'bouncing') {
+            this.createBouncingEnemy(platform)
+        } else if (randomType === 'chasing') {
+            this.createChasingEnemy(platform)
+        }
+    }
+    
+    createSpikeEnemy(platform, position = 'random') {
+        if (!platform || platform.displayWidth < 100) return
+        
+        const platformWidth = platform.displayWidth
+        let spikeX, spikeY
+        
+        // 地刺只生成在平台两端
+        if (position === 'left') {
+            // 左端：平台左侧边缘
+            spikeX = platform.x - platformWidth / 2 + 20
+        } else if (position === 'right') {
+            // 右端：平台右侧边缘
+            spikeX = platform.x + platformWidth / 2 - 20
+        } else {
+            // 随机选择一端
+            if (Math.random() < 0.5) {
+                spikeX = platform.x - platformWidth / 2 + 20
+            } else {
+                spikeX = platform.x + platformWidth / 2 - 20
+            }
+        }
+        
+        spikeY = platform.y - 20  // 略高于平台表面
+        
+        const spike = this.enemies.create(spikeX, spikeY, 'enemy_exam')
+        spike.setBounce(0)
+        spike.body.allowGravity = false
+        spike.body.setSize(40, 20)
+        spike.enemyType = 'spike'
+        spike.platform = platform
+        spike.shootTimer = 0
+        spike.shootInterval = 3000
+        
+        console.log('地刺敌人生成在平台', position, '端，位置:', spikeX, spikeY, '平台宽度:', platformWidth)
+        
+        this.tweens.add({
+            targets: spike,
+            alpha: 0.7,
+            duration: 500,
+            yoyo: true,
+            repeat: -1
+        })
+    }
+    
+    createBouncingEnemy(platform) {
+        // HR 生成在平台上方空中
+        const hrX = platform.x
+        const hrY = Phaser.Math.Between(150, 300)  // 空中高度
+        
+        const hr = this.enemies.create(hrX, hrY, 'enemy_hr_idle')  // 使用飞行状态贴图
+        hr.setBounce(0)  // 不反弹
+        hr.setCollideWorldBounds(false)  // 不与世界边界碰撞
+        hr.body.allowGravity = false  // 无重力，飞行模式
+        hr.body.setSize(64, 64)
+        hr.enemyType = 'bouncing'
+        
+        // HR 状态机
+        hr.hrState = 'patrol'  // patrol: 巡逻，dive: 俯冲，rise: 升空
+        hr.patrolSpeed = 50  // 巡逻速度
+        hr.diveSpeed = 300  // 俯冲速度
+        hr.riseSpeed = 150  // 升空速度
+        hr.diveCount = 0  // 俯冲次数
+        hr.maxDives = 3  // 最大俯冲 3 次
+        hr.targetY = 0  // 俯冲目标 Y
+        hr.attackCooldown = 0  // 攻击冷却
+        hr.attackDuration = 1000  // 攻击状态持续时间
+        hr.lastAttackTime = 0  // 上次攻击时间
+        
+        // 随机决定 HR 的巡逻方向：50% 从左往右，50% 从右往左
+        const spawnFromLeft = Math.random() < 0.5
+        hr.spawnFromLeft = spawnFromLeft
+        
+        // 初始速度：缓慢曲线飞行
+        const initialDir = spawnFromLeft ? 1 : -1
+        hr.setVelocityX(hr.patrolSpeed * initialDir)
+        hr.setVelocityY(20)
+        
+        console.log('生成 HR 怪物（飞行模式），位置:', hrX, hrY, '方向:', spawnFromLeft ? '左→右' : '右→左')
+    }
+    
+    createChasingEnemy(platform) {
+        // === 竞争者怪物重构：统一生成逻辑 ===
+        // 贴图尺寸：96x96
+        // 碰撞箱：50x70，offset (23, 26)
+        
+        // 计算平台中心区域（避免生成在边缘）
+        const platformWidth = platform.displayWidth
+        const safeZoneWidth = platformWidth * 0.6  // 使用平台 60% 的安全区域
+        
+        // 在平台中心区域随机生成（避免靠近边缘）
+        const randomOffset = (Math.random() - 0.5) * safeZoneWidth
+        const rivalX = platform.x + randomOffset
+        
+        // 计算平台顶部位置
+        const platformTop = platform.y - platform.displayHeight / 2
+        
+        // 碰撞箱底部 = rivalY - 48 + 26 + 70 = rivalY + 48
+        // 要让碰撞箱底部接触平台顶部：rivalY + 48 = platformTop
+        // 稍微提高 5 像素让物理引擎处理
+        const rivalY = platformTop - 48 - 5
+        
+        const rival = this.enemies.create(rivalX, rivalY, 'enemy_chaser_idle')
+        rival.setBounce(0)
+        rival.setCollideWorldBounds(true)
+        
+        // 设置碰撞箱：50x70，offset (23, 26) 让碰撞箱底部对齐贴图底部
+        rival.body.setSize(50, 70)
+        rival.body.setOffset(23, 26)
+        
+        rival.enemyType = 'chasing'
+        rival.startX = rivalX
+        rival.startY = rivalY
+        
+        // 竞争者状态机
+        rival.chaserState = 'idle'
+        rival.baseSpeed = 80
+        rival.chaseSpeed = 130
+        rival.chaseTimer = 0
+        rival.maxChaseTime = 10000
+        rival.playerPassedTime = 0
+        rival.canDoubleJump = true
+        rival.hasJumpedFromBottom = false
+        rival.lastJumpTime = 0
+        
+        // 攻击状态计时
+        rival.attackDuration = 1000
+        rival.attackTimer = 0
+        
+        // 初始状态：站立，确保在平台上
+        rival.setVelocityX(0)
+        rival.setVelocityY(0)
+        
+        console.log('✅ 竞争者生成成功 | 位置：(', rivalX.toFixed(1), ',', rivalY.toFixed(1), ') | 平台顶部：', platformTop.toFixed(1))
+    }
+
+    generateItemsOnPlatforms(platforms) {
+        // 根据关卡配置随机生成道具
+        const minCount = this.currentLevel.itemCount.min
+        const maxCount = this.currentLevel.itemCount.max
+        const itemCount = Phaser.Math.Between(minCount, maxCount)
+        
+        // 道具类型权重
+        const itemTypes = [
+            { type: 'item_invite', weight: 30 },  // 面试邀请（主要目标）
+            { type: 'item_coin', weight: 40 },    // 金币（常见）
+            { type: 'item_health', weight: 20 },  // 血包（较少）
+            { type: 'item_speed', weight: 10 }    // 冲刺加速（稀有）
+        ]
+        
+        // 过滤出可用的平台
+        const availablePlatforms = platforms.filter(p => p && p.active)
+        if (availablePlatforms.length === 0) return
+        
+        // 随机选择平台生成道具
+        const usedPlatforms = new Set()
+        let generated = 0
+        let attempts = 0
+        const maxAttempts = itemCount * 3  // 防止无限循环
+        
+        while (generated < itemCount && attempts < maxAttempts) {
+            attempts++
+            
+            // 随机选择一个平台
+            const platformIndex = Phaser.Math.Between(0, availablePlatforms.length - 1)
+            const platform = availablePlatforms[platformIndex]
+            
+            if (!platform) continue
+            
+            // 跳过已经使用过的平台
+            if (usedPlatforms.has(platform.id)) {
+                continue
+            }
+            
+            // 检查平台是否可达
+            if (!this.isPlatformReachable(platform)) {
+                continue
+            }
+            
+            usedPlatforms.add(platform.id)
+            
+            // 随机生成 1-3 个道具
+            const itemsOnPlatform = Phaser.Math.Between(1, 3)
+            for (let i = 0; i < itemsOnPlatform; i++) {
+                // 随机选择道具类型
+                const itemType = this.weightedRandomItem(itemTypes)
+                
+                // 在平台上随机位置生成
+                const platformWidth = platform.displayWidth || 64
+                const offsetX = (Math.random() - 0.5) * (platformWidth - 60)
+                const itemX = platform.x + offsetX
+                const itemY = platform.y - 30 - Math.random() * 40  // 在平台上方
+                
+                const collectible = this.collectibles.create(itemX, itemY, itemType)
+                collectible.body.allowGravity = false
+                collectible.setBounce(0)
+                
+                // 添加浮动动画
+                this.tweens.add({
+                    targets: collectible,
+                    y: itemY - 10,
+                    duration: 800 + Math.random() * 400,
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut'
+                })
+            }
+            
+            generated++
+        }
+    }
+
+    generateEnemiesOnPlatforms(platforms) {
+        // 过滤出可用的平台
+        const availablePlatforms = platforms.filter(p => p && p.active)
+        if (availablePlatforms.length === 0) return
+        
+        // 根据关卡计算额外刷新的概率
+        const extraChance = 0.2 + (this.currentLevel.level - 1) * 0.15  // 关卡越高，额外刷新几率越高
+        
+        console.log('生成敌人，关卡:', this.currentLevel.level, '额外刷新概率:', extraChance)
+        
+        // 1. 地刺形态敌人（笔试题海）- 固定在平台上
+        this.generateSpikeEnemies(availablePlatforms, extraChance)
+        
+        // 2. 全屏弹跳敌人（HR 面试官）- 全图游荡
+        this.generateBouncingEnemies(availablePlatforms, extraChance)
+        
+        // 3. 追逐敌人（校招竞争者）- 跟随玩家
+        this.generateChasingEnemies(availablePlatforms, extraChance)
+    }
+    
+    generateSpikeEnemies(platforms, startIndex = 0, forcePosition = false) {
+        // 地刺形态：以地刺的形态附着在平台上，占据一半平台位置
+        // 每关固定生成 2 个，前后半段各一个，根据概率可能额外生成
+        let count = 1
+        const extraChance = 0.2
+        if (Math.random() < extraChance) {
+            count++
+            console.log('地刺敌人额外刷新！')
+        }
+        
+        console.log('生成地刺敌人数量:', count, 'startIndex:', startIndex, 'forcePosition:', forcePosition)
+        
+        for (let i = 0; i < count && platforms.length > 0; i++) {
+            let platformIndex, platform
+            
+            if (forcePosition) {
+                // 强制在指定位置生成（开局用）
+                const halfIndex = Math.floor(platforms.length / 2)
+                const actualStart = startIndex === 0 ? 1 : halfIndex
+                const actualEnd = startIndex === 0 ? halfIndex : platforms.length - 1
+                
+                if (actualStart >= actualEnd) continue
+                
+                platformIndex = Phaser.Math.Between(actualStart, actualEnd)
+                platform = platforms[platformIndex]
+            } else {
+                // 随机选择一个平台（排除起始平台）- 前后半段都要生成
+                const isFirstHalf = i % 2 === 0
+                const actualStart = isFirstHalf ? 1 : Math.floor(platforms.length / 2)
+                const actualEnd = isFirstHalf ? Math.floor(platforms.length / 2) : platforms.length - 1
+                
+                if (actualStart >= actualEnd) continue
+                
+                platformIndex = Phaser.Math.Between(actualStart, actualEnd)
+                platform = platforms[platformIndex]
+            }
+            
+            if (!platform || platform.displayWidth < 150) continue  // 平台太小不生成（需要大于地刺宽度）
+            
+            // 生成在平台中央
+            const spikeX = platform.x
+            const spikeY = platform.y - 20  // 略高于平台表面
+            
+            const spike = this.enemies.create(spikeX, spikeY, 'enemy_spike_idle')  // 使用新的地刺贴图
+            spike.setBounce(0)
+            spike.body.allowGravity = false
+            spike.body.setSize(40, 20)  // 扁平的地刺形状
+            spike.enemyType = 'spike'
+            spike.platform = platform  // 记录附着的平台
+            
+            // 地刺状态管理
+            spike.spikeState = 'idle'  // idle: 默认状态，attack: 攻击状态
+            spike.attackTimer = 0
+            spike.attackDuration = 1000  // 攻击状态持续 1 秒
+            spike.contactCooldown = 0  // 接触冷却时间
+            
+            spike.shootTimer = 0
+            spike.shootInterval = 3000
+            
+            console.log('地刺敌人生成，位置：', spikeX, spikeY, 'platform width:', platform.displayWidth)
+            
+            // 添加闪烁效果
+            this.tweens.add({
+                targets: spike,
+                alpha: 0.7,
+                duration: 500,
+                yoyo: true,
+                repeat: -1
+            })
+        }
+    }
+    
+    generateBouncingEnemies(platforms, startIndex = 0, forcePosition = false) {
+        // 全屏弹跳形态：HR 面试官，全屏弹跳游荡
+        // 每关固定生成 2 个，前后半段各一个，根据概率可能额外生成
+        let count = 1
+        const extraChance = 0.2
+        if (Math.random() < extraChance) {
+            count++
+            console.log('HR 敌人额外刷新！')
+        }
+        
+        console.log('生成 HR 敌人数量:', count, 'startIndex:', startIndex, 'forcePosition:', forcePosition)
+        
+        for (let i = 0; i < count && platforms.length > 0; i++) {
+            let platformIndex, platform
+            
+            if (forcePosition) {
+                // 强制在指定位置生成（开局用）
+                const halfIndex = Math.floor(platforms.length / 2)
+                const actualStart = startIndex === 0 ? 0 : halfIndex
+                const actualEnd = startIndex === 0 ? halfIndex : platforms.length - 1
+                
+                if (actualStart >= actualEnd) continue
+                
+                platformIndex = Phaser.Math.Between(actualStart, Math.min(actualEnd, Math.floor(platforms.length / 2)))
+                platform = platforms[platformIndex]
+            } else {
+                // 前半段和后半段都要生成
+                const isFirstHalf = i % 2 === 0
+                const actualStart = isFirstHalf ? 0 : Math.floor(platforms.length / 2)
+                const actualEnd = isFirstHalf ? Math.floor(platforms.length / 2) : platforms.length - 1
+                
+                if (actualStart >= actualEnd) continue
+                
+                // 随机选择一个较高的平台
+                platformIndex = Phaser.Math.Between(actualStart, Math.min(actualEnd, Math.floor(platforms.length / 2)))
+                platform = platforms[platformIndex]
+            }
+            
+            if (!platform) continue
+            
+            const hrX = platform.x
+            const hrY = Phaser.Math.Between(200, 400)  // 在上半部分随机高度
+            
+            const hr = this.enemies.create(hrX, hrY, 'enemy_hr')  // 使用 HR 素材
+            hr.setBounce(1)
+            hr.setCollideWorldBounds(true)
+            hr.body.setSize(32, 48)
+            hr.enemyType = 'bouncing'
+            
+            // 给一个随机的初始速度
+            hr.setVelocityX(Phaser.Math.Between(-100, 100))
+            hr.setVelocityY(Phaser.Math.Between(-100, 100))
+            
+            // 存储初始位置和 AI 属性
+            hr.startX = hrX
+            hr.startY = hrY
+            hr.baseSpeed = 100
+            hr.patrolRange = 150
+            hr.lastDirectionChange = 0
+            hr.isAccelerating = false
+            hr.directionChanges = 0  // 空中方向变动次数
+            hr.lastDirectionChangeTime = 0  // 上次变动时间
+            hr.maxDirectionChanges = 3  // 最多变动 3 次
+            hr.directionChangeInterval = 2000  // 间隔 2 秒
+            
+            console.log('HR 敌人生成，位置:', hrX, hrY)
+        }
+    }
+    
+    generateChasingEnemies(platforms, startIndex = 0, forcePosition = false) {
+        // 追逐形态：校招竞争者，会跟随玩家移动
+        // 每关固定生成 2 个，前后半段各一个，根据概率可能额外生成
+        let count = 1
+        const extraChance = 0.2
+        if (Math.random() < extraChance) {
+            count++
+            console.log('竞争者敌人额外刷新！')
+        }
+        
+        console.log('生成竞争者敌人数量:', count, 'startIndex:', startIndex, 'forcePosition:', forcePosition)
+        
+        for (let i = 0; i < count && platforms.length > 0; i++) {
+            let platformIndex, platform
+            
+            if (forcePosition) {
+                // 强制在指定位置生成（开局用）
+                const halfIndex = Math.floor(platforms.length / 2)
+                const actualStart = startIndex === 0 ? Math.floor(platforms.length / 6) : halfIndex
+                const actualEnd = startIndex === 0 ? halfIndex : platforms.length - 1
+                
+                if (actualStart >= actualEnd) continue
+                
+                platformIndex = Phaser.Math.Between(actualStart, actualEnd)
+                platform = platforms[platformIndex]
+            } else {
+                // 前半段和后半段都要生成
+                const isFirstHalf = i % 2 === 0
+                const actualStart = isFirstHalf ? Math.floor(platforms.length / 6) : Math.floor(platforms.length / 2)
+                const actualEnd = isFirstHalf ? Math.floor(platforms.length / 2) : platforms.length - 1
+                
+                if (actualStart >= actualEnd) continue
+                
+                platformIndex = Phaser.Math.Between(actualStart, actualEnd)
+                platform = platforms[platformIndex]
+            }
+            
+            if (!platform) continue
+            
+            // === 竞争者怪物重构：确保正确生成在平台上方 ===
+            // 贴图尺寸：96x96
+            // 碰撞箱：50x70（宽度略小于贴图，高度约为贴图的 3/4）
+            // 碰撞箱底部对齐贴图底部（脚部）
+            
+            // 计算平台中心区域（避免生成在边缘）
+            const platformWidth = platform.displayWidth
+            const safeZoneWidth = platformWidth * 0.6  // 使用平台 60% 的安全区域
+            
+            // 在平台中心区域随机生成（避免靠近边缘）
+            const randomOffset = (Math.random() - 0.5) * safeZoneWidth
+            const rivalX = platform.x + randomOffset
+            
+            // 计算平台顶部位置：平台 y 是中心点，所以平台顶部 = platform.y - platform.displayHeight/2
+            const platformTop = platform.y - platform.displayHeight / 2
+            
+            // 竞争者贴图高度 96，碰撞箱高度 70，offset Y = 96 - 70 = 26
+            // 要让竞争者站在平台上，碰撞箱底部应该在 platformTop
+            // 碰撞箱底部 = rivalY - 48 + 26 + 70 = rivalY + 48
+            // 所以：rivalY + 48 = platformTop => rivalY = platformTop - 48
+            // 但为了避免生成时卡住，稍微提高一点（5 像素）让物理引擎处理
+            const rivalY = platformTop - 48 - 5
+            
+            const rival = this.enemies.create(rivalX, rivalY, 'enemy_chaser_idle')
+            rival.setBounce(0)
+            rival.setCollideWorldBounds(true)
+            
+            // 设置碰撞箱：50x70，offset (23, 26) 让碰撞箱底部对齐贴图底部
+            // 贴图 96x96，碰撞箱 50x70
+            // offsetX = (96 - 50) / 2 = 23（水平居中）
+            // offsetY = 96 - 70 = 26（底部对齐）
+            rival.body.setSize(50, 70)
+            rival.body.setOffset(23, 26)
+            
+            rival.enemyType = 'chasing'
+            
+            // 清除初始速度，让竞争者自然落下（实际上已经站在平台上了）
+            rival.setVelocity(0, 0)
+            rival.body.setAngularVelocity(0)
+            
+            // 确保平台碰撞箱已更新
+            platform.refreshBody()
+            
+            // 存储初始位置和 AI 属性
+            rival.startX = rivalX
+            rival.startY = rivalY
+            rival.detectionRange = 500
+            rival.baseSpeed = 80
+            rival.chaseSpeed = 140
+            rival.isChasing = false
+            rival.lastJumpTime = 0
+            rival.jumpInterval = 2000
+            rival.canDoubleJump = true
+            
+            // 初始化竞争者状态
+            rival.chaserState = 'idle'
+            rival.playerPassedTime = 0
+            rival.chaseTimer = 0
+            rival.maxChaseTime = 10000
+            rival.attackDuration = 1000
+            rival.attackTimer = 0
+            rival.isFading = false
+            
+            console.log('✅ 竞争者生成成功 | 位置：(', rivalX.toFixed(1), ',', rivalY.toFixed(1), ') | 平台顶部：', platformTop.toFixed(1), '| 碰撞箱：50x70, offset(23,26)')
+        }
+    }
+
+    isPlatformReachable(platform) {
+        // 检查平台是否在玩家可到达的高度范围内
+        const playerStartY = 600
+        const maxJumpHeight = this.playerMaxJumpHeight
+        
+        // 如果平台太高，无法到达
+        if (platform.y < playerStartY - maxJumpHeight * 2) {
+            return false
+        }
+        
+        // 检查附近是否有支撑平台（可以通过二段跳到达）
+        const platforms = this.platforms.getChildren()
+        let hasSupport = false
+        
+        for (let p of platforms) {
+            if (p !== platform && 
+                p.y > platform.y && 
+                p.y < platform.y + maxJumpHeight &&
+                Math.abs(p.x - platform.x) < 150) {
+                hasSupport = true
+                break
+            }
+        }
+        
+        // 如果平台太高且没有支撑，不可达
+        if (platform.y < playerStartY - maxJumpHeight && !hasSupport) {
+            return false
+        }
+        
+        return true
+    }
+
+    weightedRandomItem(items) {
+        // 根据权重随机选择物品
+        const total = items.reduce((sum, item) => sum + item.weight, 0)
+        let random = Math.random() * total
+        let cumulative = 0
+        
+        for (let item of items) {
+            cumulative += item.weight
+            if (random <= cumulative) {
+                return item.type
+            }
+        }
+        
+        return items[0].type
+    }
+
+    setupControls() {
+        this.cursors = this.input.keyboard.createCursorKeys()
+        this.wasd = this.input.keyboard.addKeys({
+            up: Phaser.Input.Keyboard.KeyCodes.W,
+            left: Phaser.Input.Keyboard.KeyCodes.A,
+            right: Phaser.Input.Keyboard.KeyCodes.D,
+            space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+            shift: Phaser.Input.Keyboard.KeyCodes.SHIFT
+        })
+
+        this.input.keyboard.on('keydown-SPACE', () => {
+            this.handleJump()
+        })
+
+        this.input.keyboard.on('keydown-W', () => {
+            this.handleJump()
+        })
+
+        this.input.keyboard.on('keydown-UP', () => {
+            this.handleJump()
+        })
+
+        this.input.keyboard.on('keydown-SHIFT', () => {
+            this.handleDash()
+        })
+        
+        this.input.keyboard.on('keydown-V', () => {
+            this.showVictoryState()
+        })
+        
+        this.input.keyboard.on('keydown-H', () => {
+            this.showHurtState()
+        })
+    }
+
+    setupCollisions() {
+        // 玩家与平台的碰撞已在 create() 中设置
+        // 这里只设置其他碰撞
+        this.physics.add.collider(this.enemies, this.platforms)
+        this.physics.add.collider(this.enemyBullets, this.platforms, (bullet) => {
+            bullet.destroy()
+        })
+        this.physics.add.overlap(this.player, this.collectibles, this.collectItem, null, this)
+        this.physics.add.overlap(this.player, this.enemies, this.hitEnemy, null, this)
+        this.physics.add.overlap(this.player, this.enemyBullets, this.hitByBullet, null, this)
+        this.physics.add.overlap(this.player, this.goal, this.reachGoal, null, this)
+    }
+
+    createHUD() {
+        this.hudContainer = this.add.container(10, 10)
+        this.hudContainer.setScrollFactor(0)
+        this.hudContainer.setDepth(100)
+
+        this.scoreText = this.add.text(20, 15, `分数：${this.score}`, {
+            fontSize: '24px',
+            fontFamily: 'Arial',
+            color: '#fbbf24',
+            fontStyle: 'bold'
+        })
+
+        this.hearts = []
+        for (let i = 0; i < 3; i++) {
+            const heart = this.add.image(30 + i * 35, 55, 'heart_full')
+            this.hearts.push(heart)
+        }
+
+        this.hudContainer.add([this.scoreText, ...this.hearts])
+
+        this.dashText = this.add.text(this.cameras.main.width - 180, 15, '冲刺：就绪', {
+            fontSize: '20px',
+            fontFamily: 'Arial',
+            color: '#22c55e'
+        }).setScrollFactor(0).setDepth(100)
+    }
+
+    setupCamera() {
+        // 使用当前关卡配置
+        this.cameraDistance = this.currentLevel.distance
+        this.cameraScrollSpeed = this.currentLevel.scrollSpeed
+        
+        // 强制卷轴模式下，不跟随玩家，手动控制摄像机
+        this.cameras.main.setBounds(0, 0, this.cameraDistance, 768)
+        
+        // 设置 HUD 不随摄像移动
+        if (this.hudContainer) {
+            this.hudContainer.setScrollFactor(0)
+        }
+    }
+
+    handleJump() {
+        if (!this.player || !this.player.body) return
+
+        const onGround = this.player.body.touching.down || this.player.body.blocked.down
+
+        if (onGround) {
+            this.player.setVelocityY(-450)
+            this.canDoubleJump = true
+            this.playJumpEffect()
+        } else if (this.canDoubleJump) {
+            this.player.setVelocityY(-400)
+            this.canDoubleJump = false
+            this.playJumpEffect()
+
+            this.time.delayedCall(300, () => {
+                if (this.player && this.player.body && this.player.body.touching.down) {
+                    this.setPlayerState('idle')
+                }
+            })
+        }
+    }
+
+    playJumpEffect() {
+
+    }
+
+    handleDash() {
+        console.log('冲刺按键按下！dashCooldown:', this.dashCooldown, 'player:', this.player ? '存在' : '不存在')
+        
+        if (this.dashCooldown > 0) {
+            console.log('冲刺冷却中，剩余时间:', this.dashCooldown)
+            return
+        }
+        
+        if (!this.player || !this.player.body) {
+            console.log('玩家或玩家身体不存在')
+            return
+        }
+        
+        // 获取当前移动方向，如果没有移动则面向的方向
+        let direction = 0
+        const moveLeft = this.cursors.left.isDown || this.wasd.left.isDown
+        const moveRight = this.cursors.right.isDown || this.wasd.right.isDown
+        
+        console.log('moveLeft:', moveLeft, 'moveRight:', moveRight, 'flipX:', this.player.flipX)
+        
+        if (moveLeft) {
+            direction = -1
+        } else if (moveRight) {
+            direction = 1
+        } else {
+            // 如果没有按方向键，使用当前面向的方向
+            direction = this.player.flipX ? -1 : 1
+        }
+        
+        console.log('冲刺方向:', direction)
+        
+        // 瞬移距离
+        const dashDistance = 250  // 瞬移 250 像素
+        
+        // 计算目标位置
+        const oldX = this.player.x
+        const newX = oldX + direction * dashDistance
+        
+        // 确保不瞬移到关卡外
+        const targetX = Phaser.Math.Clamp(newX, 0, this.cameraDistance)
+        
+        // 设置冲刺状态标记（用于禁用位置限制）
+        this.player.isDashing = true
+        
+        // 冲刺特效：创建残影
+        const afterimage = this.add.rectangle(oldX, this.player.y, 40, 60, 0x3b82f6, 0.5)
+        this.time.delayedCall(200, () => {
+            if (afterimage && afterimage.active) {
+                afterimage.destroy()
+            }
+        })
+        
+        // 使用 Tween 实现平滑瞬移
+        this.tweens.add({
+            targets: this.player,
+            x: targetX,
+            duration: 150,  // 150ms 完成瞬移
+            ease: 'Power2',
+            onUpdate: () => {
+                // 同步更新物理身体位置
+                if (this.player && this.player.body) {
+                    this.player.body.position.x = this.player.x
+                    this.player.body.x = this.player.x
+                }
+            },
+            onComplete: () => {
+                // 确保最终位置同步
+                if (this.player && this.player.body) {
+                    this.player.body.position.x = this.player.x
+                    this.player.body.x = this.player.x
+                    this.player.body.velocity.x = 0
+                    this.player.setVelocityX(0)
+                }
+                
+                // 清除速度
+                this.player.setVelocityX(0)
+                this.player.body.velocity.x = 0
+                
+                // 设置冲刺冷却时间为 3 秒
+                this.dashCooldown = 3000
+                
+                // 设置保护时间：冲刺完成后 1 秒内不强制拉回
+                this.player.dashEndTime = this.time.now + 1000
+                
+                // 恢复状态
+                if (this.player) {
+                    this.player.alpha = 1
+                    this.player.isDashing = false
+                }
+                
+                console.log('冲刺完成！从', oldX, '到', this.player.x, '冷却:', this.dashCooldown)
+            }
+        })
+        
+        // 冲刺期间闪烁特效
+        this.tweens.add({
+            targets: this.player,
+            alpha: 0.3,
+            duration: 50,
+            yoyo: true,
+            repeat: 1,
+            onComplete: () => {
+                if (this.player) {
+                    this.player.alpha = 1
+                }
+            }
+        })
+    }
+
+    update(time, delta) {
+        if (!this.player || !this.player.body || this.gameWon) return
+
+        // 强制卷轴系统
+        if (this.cameraStarted && !this.gameWon) {
+            this.updateCameraScroll(delta)
+            this.updatePlatformManagement()
+            this.checkLeftBoundary()
+        }
+        
+        // 角色固定（只在 X 轴）+ 左右移动
+        this.handleMovement()
+        this.fixPlayerPosition()
+
+        // 只在按键时跳跃（不自动调用）
+        this.updateDashCooldown(delta)
+        this.updateEnemyMovement(delta)
+        this.updateMovingPlatforms(delta)
+        this.checkFallDeath()
+        this.updateParallaxBackground()
+    }
+
+    handleMovement() {
+        // 冲刺期间禁止移动输入
+        if (this.player.isDashing) {
+            return
+        }
+        
+        // 支持左右移动
+        const moveLeft = this.cursors.left.isDown || this.wasd.left.isDown
+        const moveRight = this.cursors.right.isDown || this.wasd.right.isDown
+        
+        // 检查是否接近终点（1 个屏幕宽度内）
+        const distanceToEnd = this.cameraDistance - this.cameras.main.scrollX
+        const nearGoal = distanceToEnd < this.gameWidth
+
+        if (moveLeft) {
+            this.player.setVelocityX(-200)
+            this.player.flipX = true
+            this.setPlayerState('run')
+        } else if (moveRight) {
+            this.player.setVelocityX(200)
+            this.player.flipX = false
+            this.setPlayerState('run')
+        } else {
+            // 不按方向键时，清除速度
+            this.player.setVelocityX(0)
+            
+            // 接近终点时允许自由移动，不强制拉回
+            if (!nearGoal) {
+                // 非终点区域：速度已经在上面设置为 0
+            }
+            this.setPlayerState('idle')
+        }
+    }
+
+    fixPlayerPosition() {
+        // 冲刺后完全不应该被拉回（位置限制只适用于正常移动）
+        if (this.player.dashEndTime) {
+            return
+        }
+        
+        // 检查是否接近终点（1 个屏幕宽度内）
+        const distanceToEnd = this.cameraDistance - this.cameras.main.scrollX
+        const nearGoal = distanceToEnd < this.gameWidth
+        
+        // 接近终点时完全自由移动
+        if (nearGoal) {
+            return
+        }
+        
+        // 限制角色在屏幕左侧 1/3 范围内移动
+        const targetX = this.cameras.main.scrollX + this.gameWidth * this.playerFixedXRatio
+        const maxOffset = this.gameWidth * 0.3  // 允许偏移 30%（增大偏移范围）
+        
+        // 如果超出范围，强制拉回
+        if (this.player.x < targetX - maxOffset) {
+            this.player.setX(targetX - maxOffset)
+        } else if (this.player.x > targetX + maxOffset) {
+            this.player.setX(targetX + maxOffset)
+        }
+    }
+
+    updateParallaxBackground() {
+        if (!this.bgLayers || !this.cameras) return
+        
+        // 背景层跟随摄像机移动，但速度不同（视差效果）
+        const scrollX = this.cameras.main.scrollX
+        
+        this.bgLayers.forEach(layer => {
+            if (layer.sprite) {
+                // 视差滚动：背景移动速度 = 摄像机速度 × 层速度
+                layer.sprite.x = -(scrollX * layer.speed) % layer.sprite.width
+            }
+        })
+    }
+
+    updateCameraScroll(delta) {
+        // 游戏胜利时停止摄像机
+        if (this.gameWon) {
+            return
+        }
+        
+        // 摄像机自动向右移动
+        const scrollDistance = this.cameraScrollSpeed * (delta / 1000)
+        this.cameras.main.scrollX += scrollDistance
+        
+        // 调试日志（只在前 10 帧输出）
+        if (this.cameras.main.scrollX < 100 && this.frameCount < 10) {
+            console.log('摄像机移动：scrollX=', this.cameras.main.scrollX, 'delta=', delta, 'speed=', this.cameraScrollSpeed)
+            this.frameCount = (this.frameCount || 0) + 1
+        }
+        
+        // 检查是否到达终点
+        if (this.cameras.main.scrollX >= this.cameraDistance) {
+            this.cameras.main.scrollX = this.cameraDistance
+            // 只在第一次到达时触发胜利
+            if (!this.gameWon) {
+                this.reachGoal(this.player, this.goal)
+            }
+        }
+    }
+
+    checkLeftBoundary() {
+        // 检查角色是否掉出左边缘
+        const leftEdge = this.cameras.main.scrollX
+        if (this.player.x < leftEdge) {
+            this.gameOver()
+        }
+    }
+
+    updatePlatformManagement() {
+        // 安全检查：确保 platforms 已初始化
+        if (!this.platforms) return
+        
+        // 销毁离开屏幕的平台
+        this.platforms.getChildren().forEach(platform => {
+            if (platform.x < this.cameras.main.scrollX + this.destroyBoundary) {
+                platform.destroy()
+            }
+        })
+        
+        // 不需要生成新平台，因为已经全部预先生成了
+    }
+
+    updateMovingPlatforms(delta) {
+        // 安全检查：确保 platforms 已初始化
+        if (!this.platforms) return
+        
+        // 更新移动平台
+        this.platforms.getChildren().forEach(platform => {
+            if (platform.platformType === 'moving') {
+                platform.x = platform.startX + Math.sin(this.time.now * 0.001) * platform.moveRange
+                platform.refreshBody()
+            }
+        })
+    }
+
+    setPlayerState(state) {
+        if (this.isHurt || this.gameWon) return
+        
+        if (state === this.playerState) return
+        
+        this.playerState = state
+        
+        if (state === 'idle') {
+            this.player.setTexture('player_idle')
+            this.player.anims.stop()
+        } else if (state === 'run') {
+            this.player.anims.play('player_run', true)
+        }
+    }
+
+    showVictoryState() {
+        if (this.gameWon) return
+        
+        this.gameWon = true
+        this.playerState = 'win'
+        this.player.setTexture('player_win')
+        this.player.anims.stop()
+        
+        // 完全停止玩家运动和物理
+        this.player.setVelocity(0, 0)
+        this.player.setAcceleration(0, 0)
+        this.player.body.enable = false
+        this.player.body.reset(this.player.x, this.player.y)
+        
+        this.tweens.add({
+            targets: this.player,
+            scaleX: 1.2,
+            scaleY: 1.2,
+            duration: 500,
+            yoyo: true,
+            repeat: -1
+        })
+        
+        this.showFloatingText(this.player.x, this.player.y - 40, '🎉 胜利！🎉', '#00d9ff')
+    }
+
+    showHurtState() {
+        if (this.isHurt || this.gameWon) return
+        
+        this.isHurt = true
+        this.playerState = 'hurt'
+        this.player.setTexture('player_hurt')
+        this.player.anims.stop()
+        
+        const flashDuration = 1000
+        const flashInterval = 100
+        let elapsedTime = 0
+        
+        const flashIntervalId = this.time.addEvent({
+            delay: flashInterval,
+            callback: () => {
+                elapsedTime += flashInterval
+                if (this.player) {
+                    this.player.setVisible(!this.player.visible)
+                }
+                
+                if (elapsedTime >= flashDuration) {
+                    flashIntervalId.remove()
+                    if (this.player) {
+                        this.player.setVisible(true)
+                    }
+                    this.isHurt = false
+                    this.setPlayerState('idle')
+                }
+            },
+            repeat: flashDuration / flashInterval - 1
+        })
+    }
+
+    updateDashCooldown(delta) {
+        if (this.dashCooldown > 0) {
+            this.dashCooldown -= delta
+            const seconds = Math.ceil(this.dashCooldown / 1000)
+            this.dashText.setText(`冲刺：${seconds}s`)
+            this.dashText.setColor('#ef4444')
+
+            if (this.dashCooldown <= 0) {
+                this.dashCooldown = 0
+                this.dashText.setText('冲刺：就绪')
+                this.dashText.setColor('#22c55e')
+            }
+        }
+    }
+
+    updateEnemyMovement(delta) {
+        // 安全检查：确保 enemies 已初始化
+        if (!this.enemies) return
+        
+        this.enemies.getChildren().forEach(enemy => {
+            if (!enemy.active) return
+            
+            // 根据地刺类型执行不同的 AI
+            switch (enemy.enemyType) {
+                case 'spike':
+                    // 地刺形态：固定在平台上，发射子弹
+                    this.updateSpikeEnemy(enemy, delta)
+                    break
+                    
+                case 'bouncing':
+                    // HR 形态：全屏弹跳游荡，智能预判
+                    this.updateBouncingEnemy(enemy)
+                    break
+                    
+                case 'chasing':
+                    // 竞争者形态：追逐玩家
+                    this.updateChasingEnemy(enemy, delta)
+                    break
+                    
+                default:
+                    // 旧版兼容逻辑
+                    this.updateLegacyEnemy(enemy)
+                    break
+            }
+        })
+    }
+    
+    updateSpikeEnemy(enemy, delta) {
+        // 地刺形态：固定在平台上，接触玩家后切换到攻击状态
+        if (!enemy.spikeState) {
+            enemy.spikeState = 'idle'
+            enemy.attackTimer = 0
+            enemy.contactCooldown = 0
+        }
+        
+        // 减少冷却时间
+        if (enemy.contactCooldown > 0) {
+            enemy.contactCooldown -= delta
+        }
+        
+        // 攻击状态计时
+        if (enemy.spikeState === 'attack') {
+            enemy.attackTimer -= delta
+            if (enemy.attackTimer <= 0) {
+                // 攻击结束，恢复到默认状态
+                enemy.spikeState = 'idle'
+                enemy.setTexture('enemy_spike_idle')
+                console.log('地刺恢复默认状态')
+            }
+            return  // 攻击状态下不检测接触
+        }
+        
+        // 检测是否与玩家接触
+        const distanceToPlayer = Math.sqrt(
+            Math.pow(enemy.x - this.player.x, 2) + 
+            Math.pow(enemy.y - this.player.y, 2)
+        )
+        
+        if (distanceToPlayer < 50 && enemy.contactCooldown <= 0) {
+            // 接触玩家，进入攻击状态
+            enemy.spikeState = 'attack'
+            enemy.attackTimer = enemy.attackDuration
+            enemy.setTexture('enemy_spike_attack')
+            enemy.contactCooldown = 2000  // 2 秒冷却时间
+            console.log('地刺接触玩家，进入攻击状态 1 秒')
+        }
+    }
+    
+    shootBullet(enemy) {
+        if (!this.enemyBullets) {
+            console.error('enemyBullets 未初始化！')
+            return
+        }
+        
+        const bullet = this.enemyBullets.create(enemy.x, enemy.y + 20, 'enemy_exam')
+        if (!bullet) {
+            console.error('子弹创建失败！')
+            return
+        }
+        
+        bullet.setScale(0.6)
+        bullet.body.setSize(20, 20)
+        bullet.body.allowGravity = true
+        bullet.setVelocityY(200)
+        bullet.setTint(0x8b0000)
+        bullet.isEnemyBullet = true
+        
+        console.log('子弹已创建，速度:', bullet.body.velocity.y)
+        
+        this.tweens.add({
+            targets: bullet,
+            alpha: 0,
+            duration: 3000,
+            onComplete: () => {
+                if (bullet && bullet.active) {
+                    bullet.destroy()
+                }
+            }
+        })
+    }
+    
+    updateBouncingEnemy(enemy) {
+        // HR 形态：三阶段俯冲攻击 AI
+        // 状态：patrol(巡逻) -> dive(俯冲) -> rise(升空) -> 循环 3 次
+        const currentTime = this.time.now
+        const dx = this.player.x - enemy.x
+        const dy = this.player.y - enemy.y
+        const distanceToPlayer = Math.sqrt(dx * dx + dy * dy)
+        
+        // 状态机逻辑
+        switch (enemy.hrState) {
+            case 'patrol':
+                // 巡逻状态：缓慢曲线飞行，搜寻玩家
+                this.updateHRPatrol(enemy, dx, dy, distanceToPlayer, currentTime)
+                break
+                
+            case 'dive':
+                // 俯冲状态：直线俯冲攻击玩家
+                this.updateHRDive(enemy, dx, dy, currentTime)
+                break
+                
+            case 'rise':
+                // 升空状态：重新飞到天上
+                this.updateHRRise(enemy, currentTime)
+                break
+        }
+        
+        // 攻击冷却处理
+        if (enemy.attackCooldown > 0) {
+            enemy.attackCooldown -= 16  // 约一帧的时间
+        }
+    }
+    
+    updateHRPatrol(enemy, dx, dy, distanceToPlayer, currentTime) {
+        // 巡逻状态：曲线飞行，持续追踪玩家
+        const detectionRange = 1000  // 检测范围提升到 1000 像素
+        
+        // 检测玩家是否在范围内
+        if (distanceToPlayer < detectionRange && enemy.diveCount < enemy.maxDives && enemy.attackCooldown <= 0) {
+            // 发现玩家，开始俯冲攻击
+            enemy.hrState = 'dive'
+            enemy.diveCount++
+            
+            // 计算俯冲目标点（预瞄玩家位置）
+            const leadFactor = 0.5  // 增加提前量系数到 0.5
+            enemy.targetX = this.player.x + dx * leadFactor
+            enemy.targetY = this.player.y + 50  // 瞄准玩家下方一点
+            
+            // 设置俯冲速度方向
+            const angle = Math.atan2(enemy.targetY - enemy.y, enemy.targetX - enemy.x)
+            enemy.setVelocityX(Math.cos(angle) * enemy.diveSpeed)
+            enemy.setVelocityY(Math.sin(angle) * enemy.diveSpeed)
+            
+            console.log('HR 发现玩家，开始第', enemy.diveCount, '次俯冲攻击，距离:', distanceToPlayer.toFixed(1))
+            return
+        }
+        
+        // 未检测到玩家或未满足攻击条件：曲线飞行并持续追踪玩家
+        // 水平方向：始终朝向玩家移动，但速度较慢
+        const direction = this.player.x > enemy.x ? 1 : -1
+        const targetSpeed = enemy.patrolSpeed * direction
+        
+        // 平滑转向玩家
+        if (enemy.body.velocity.x < targetSpeed) {
+            enemy.setVelocityX(enemy.body.velocity.x + 5)
+        } else if (enemy.body.velocity.x > targetSpeed) {
+            enemy.setVelocityX(enemy.body.velocity.x - 5)
+        }
+        
+        // 垂直方向：根据玩家位置调整，保持在玩家上方或附近
+        const targetY = Math.min(300, this.player.y - 100)  // 目标高度：玩家上方 100px，但不超过 y=300
+        const yDiff = targetY - enemy.y
+        
+        if (Math.abs(yDiff) > 50) {
+            // 如果距离目标高度较远，快速移动
+            enemy.setVelocityY(yDiff > 0 ? 80 : -80)
+        } else {
+            // 如果距离目标高度较近，缓慢曲线飞行
+            const waveSpeed = 0.002
+            const waveAmplitude = 30
+            const waveY = Math.sin(currentTime * waveSpeed) * waveAmplitude
+            enemy.setVelocityY(waveY)
+        }
+        
+        // 边界检查：防止飞出太远
+        const leftBound = Math.max(0, this.cameras.main.scrollX - 100)
+        const rightBound = Math.min(this.cameraDistance, this.cameras.main.scrollX + this.gameWidth + 100)
+        
+        if (enemy.x < leftBound) {
+            enemy.setVelocityX(enemy.patrolSpeed)
+        } else if (enemy.x > rightBound) {
+            enemy.setVelocityX(-enemy.patrolSpeed)
+        }
+        
+        // 高度边界检查
+        if (enemy.y < 100) {
+            enemy.setVelocityY(80)
+        } else if (enemy.y > 500) {
+            enemy.setVelocityY(-80)
+        }
+    }
+    
+    updateHRDive(enemy, dx, dy, currentTime) {
+        // 俯冲状态：直线俯冲攻击玩家
+        // 保持俯冲方向不变
+        const currentSpeed = Math.sqrt(enemy.body.velocity.x ** 2 + enemy.body.velocity.y ** 2)
+        
+        // 如果速度衰减，重新加速到俯冲速度
+        if (currentSpeed < enemy.diveSpeed * 0.8) {
+            const angle = Math.atan2(enemy.targetY - enemy.y, enemy.targetX - enemy.x)
+            enemy.setVelocityX(Math.cos(angle) * enemy.diveSpeed)
+            enemy.setVelocityY(Math.sin(angle) * enemy.diveSpeed)
+        }
+        
+        // 检测是否到达目标点附近（攻击判定）
+        const distanceToTarget = Math.sqrt(
+            Math.pow(enemy.targetX - enemy.x, 2) + 
+            Math.pow(enemy.targetY - enemy.y, 2)
+        )
+        
+        if (distanceToTarget < 50) {
+            // 到达目标点，检查是否命中玩家
+            const distanceToPlayer = Math.sqrt(dx * dx + dy * dy)
+            
+            if (distanceToPlayer < 100) {
+                // 命中玩家，进入攻击状态
+                enemy.setTexture('enemy_hr_attack')  // 切换到攻击状态贴图
+                enemy.lastAttackTime = currentTime
+                enemy.attackCooldown = enemy.attackDuration  // 设置攻击冷却
+                
+                console.log('HR 俯冲攻击命中玩家！')
+            } else {
+                console.log('HR 俯冲攻击未命中')
+            }
+            
+            // 俯冲结束，开始升空
+            enemy.hrState = 'rise'
+            
+            // 检查是否达到最大俯冲次数
+            if (enemy.diveCount >= enemy.maxDives) {
+                console.log('HR 已达到最大俯冲次数，准备消失')
+                // 将在升空后消失
+            }
+        }
+        
+        // 边界检查：如果飞出屏幕，也结束俯冲
+        if (enemy.x < -200 || enemy.x > this.cameraDistance + 200 || 
+            enemy.y < -200 || enemy.y > this.cameras.main.height + 200) {
+            enemy.hrState = 'rise'
+        }
+    }
+    
+    updateHRRise(enemy, currentTime) {
+        // 升空状态：重新飞到天上
+        const skyY = Phaser.Math.Between(150, 300)  // 目标天空高度
+        
+        // 向上飞行
+        if (enemy.y > skyY) {
+            enemy.setVelocityY(-enemy.riseSpeed)
+            
+            // 水平方向缓慢移动
+            if (Math.abs(enemy.body.velocity.x) < enemy.patrolSpeed) {
+                enemy.setVelocityX(enemy.patrolSpeed * Math.sign(enemy.body.velocity.x || 1))
+            }
+        } else {
+            // 已到达天空高度
+            enemy.setVelocityY(0)
+            enemy.setVelocityX(enemy.patrolSpeed)
+            
+            // 检查是否达到最大俯冲次数
+            if (enemy.diveCount >= enemy.maxDives) {
+                // 开始消失
+                if (!enemy.isFading) {
+                    enemy.isFading = true
+                    console.log('HR 完成 3 次攻击，开始消失')
+                    
+                    // 淡出特效
+                    this.tweens.add({
+                        targets: enemy,
+                        alpha: 0,
+                        duration: 2000,  // 2 秒内淡出
+                        onComplete: () => {
+                            if (enemy && enemy.active) {
+                                enemy.destroy()
+                                console.log('HR 已消失')
+                            }
+                        }
+                    })
+                }
+                return
+            }
+            
+            // 未达到最大次数，重新进入巡逻状态
+            enemy.hrState = 'patrol'
+            console.log('HR 升空完成，进入第', enemy.diveCount + 1, '轮巡逻')
+        }
+    }
+    
+    updateChasingEnemy(enemy, delta) {
+        // 竞争者形态：三状态 AI 系统
+        // idle: 站立，run: 奔跑，attack: 攻击
+        if (!this.player || !this.player.active) return
+        
+        const currentTime = this.time.now
+        const dx = this.player.x - enemy.x
+        const dy = this.player.y - enemy.y
+        
+        // 攻击状态处理：如果正在攻击，倒计时结束后恢复
+        if (enemy.chaserState === 'attack') {
+            enemy.attackTimer -= delta
+            if (enemy.attackTimer <= 0) {
+                // 攻击结束，根据玩家位置恢复状态
+                if (this.player.x > enemy.x) {
+                    enemy.chaserState = 'run'
+                    enemy.setTexture('enemy_chaser_run')
+                    console.log('竞争者恢复奔跑状态')
+                } else {
+                    enemy.chaserState = 'idle'
+                    enemy.setTexture('enemy_chaser_idle')
+                    console.log('竞争者恢复站立状态')
+                }
+            }
+            return
+        }
+        
+        // 检查是否与玩家接触（攻击判定）
+        const distanceToPlayer = Math.sqrt(dx * dx + dy * dy)
+        if (distanceToPlayer < 50) {
+            // 接触玩家，进入攻击状态
+            enemy.chaserState = 'attack'
+            enemy.attackTimer = enemy.attackDuration
+            enemy.setTexture('enemy_chaser_attack')
+            console.log('竞争者接触玩家，进入攻击状态 1 秒')
+            return
+        }
+        
+        // 检查玩家是否超越竞争者
+        const playerPassed = this.player.x > enemy.x
+        
+        // 状态机逻辑
+        switch (enemy.chaserState) {
+            case 'idle':
+                // 站立状态：玩家超越后开始计时
+                if (playerPassed) {
+                    enemy.playerPassedTime += delta
+                    console.log('玩家超越中，时间:', enemy.playerPassedTime, 'ms')
+                    if (enemy.playerPassedTime >= 500) {
+                        // 玩家超越超过 500ms，切换到奔跑状态
+                        enemy.chaserState = 'run'
+                        enemy.setTexture('enemy_chaser_run')
+                        enemy.playerPassedTime = 0  // 重置计时
+                        console.log('竞争者开始奔跑追逐')
+                    }
+                } else {
+                    // 玩家没有超越，重置计时
+                    enemy.playerPassedTime = 0
+                }
+                
+                // 站立时保持静止
+                enemy.setVelocityX(0)
+                enemy.flipX = false
+                break
+                
+            case 'run':
+                // 奔跑状态：追逐玩家
+                enemy.chaseTimer += delta
+                
+                // 检查追逐时间是否超过 10 秒
+                if (enemy.chaseTimer >= enemy.maxChaseTime) {
+                    // 开始渐隐消失
+                    if (!enemy.isFading) {
+                        enemy.isFading = true
+                        console.log('竞争者追逐 10 秒，开始消失')
+                        
+                        this.tweens.add({
+                            targets: enemy,
+                            alpha: 0,
+                            duration: 2000,
+                            onComplete: () => {
+                                if (enemy && enemy.active) {
+                                    enemy.destroy()
+                                    console.log('竞争者已消失')
+                                }
+                            }
+                        })
+                    }
+                    return
+                }
+                
+                // 朝向玩家移动
+                if (dx > 10) {
+                    enemy.setVelocityX(enemy.chaseSpeed)
+                    enemy.flipX = false
+                } else if (dx < -10) {
+                    enemy.setVelocityX(-enemy.chaseSpeed)
+                    enemy.flipX = true
+                } else {
+                    // 距离很近时减速
+                    enemy.setVelocityX(0)
+                }
+                
+                // 智能跳跃和二段跳逻辑
+                this.updateChaserJump(enemy, dx, dy, currentTime)
+                break
+        }
+    }
+    
+    updateChaserJump(enemy, dx, dy, currentTime) {
+        // 竞争者跳跃 AI
+        const screenHeight = this.cameras.main.height
+        const cameraY = this.cameras.main.scrollY
+        const bottomY = cameraY + screenHeight - 50
+        
+        // 如果玩家在上方且距离足够远，尝试跳跃
+        if (dy < -80 && enemy.body.touching.down) {
+            if (currentTime - enemy.lastJumpTime > 1500) {
+                enemy.setVelocityY(-550)
+                enemy.lastJumpTime = currentTime
+                enemy.canDoubleJump = true
+                console.log('竞争者向上跳跃！位置:', enemy.x, enemy.y)
+            }
+        }
+        // 如果玩家在下方，且敌人在平台上，可以主动跳下
+        else if (dy > 100 && enemy.body.touching.down && Math.random() < 0.05) {
+            enemy.setVelocityY(200)
+            enemy.canDoubleJump = true
+        }
+        // 如果敌人不在平台上（在空中）
+        else if (!enemy.body.touching.down && enemy.body.velocity.y > 0) {
+            // 二段跳逻辑：如果离屏幕底端很近且还没有使用二段跳
+            if (enemy.y > bottomY - 100 && enemy.canDoubleJump) {
+                if (currentTime - enemy.lastJumpTime > 500) {
+                    enemy.setVelocityY(-450)
+                    enemy.canDoubleJump = false
+                    enemy.lastJumpTime = currentTime
+                    console.log('竞争者二段跳！位置:', enemy.x, enemy.y)
+                }
+            }
+        }
+        // === 修复：如果敌人掉出屏幕底端，给予追踪玩家的跳跃能力 ===
+        else if (enemy.y > bottomY) {
+            if (currentTime - enemy.lastJumpTime > 600) {
+                // 救援跳跃：同时设置水平和垂直速度，追踪玩家
+                enemy.setVelocityY(-750)
+                
+                // 根据玩家位置设置水平速度
+                const playerDirection = this.player.x > enemy.x ? 1 : -1
+                enemy.setVelocityX(playerDirection * enemy.chaseSpeed)
+                
+                enemy.canDoubleJump = true
+                enemy.lastJumpTime = currentTime
+                console.log('竞争者底端救援跳跃！位置:', enemy.x, enemy.y, '方向:', playerDirection > 0 ? '右' : '左')
+            }
+        }
+    }
+    
+    findNearestPlatformBelow(enemy) {
+        // 查找敌人下方的最近平台
+        const platforms = this.platforms.getChildren()
+        let nearestPlatform = null
+        let minDistance = 999999
+        
+        for (let platform of platforms) {
+            // 平台在敌人下方 200 像素以内，且水平距离在 300 像素以内
+            if (platform.y > enemy.y && 
+                platform.y < enemy.y + 200 &&
+                Math.abs(platform.x - enemy.x) < 300) {
+                const distance = Math.sqrt(Math.pow(platform.x - enemy.x, 2) + Math.pow(platform.y - enemy.y, 2))
+                if (distance < minDistance) {
+                    minDistance = distance
+                    nearestPlatform = platform
+                }
+            }
+        }
+        
+        return nearestPlatform
+    }
+    
+    updateLegacyEnemy(enemy) {
+        // 旧版兼容逻辑
+        if (enemy.texture.key === 'enemy_hr' || enemy.texture.key === 'enemy_rival') {
+            if (enemy.body.velocity.x > 0 && enemy.x > enemy.startX + 120) {
+                enemy.setVelocityX(-Math.abs(enemy.body.velocity.x))
+            } else if (enemy.body.velocity.x < 0 && enemy.x < enemy.startX - 120) {
+                enemy.setVelocityX(Math.abs(enemy.body.velocity.x))
+            }
+        }
+
+        if (enemy.texture.key === 'enemy_exam') {
+            if (enemy.y < enemy.startY - 50 || enemy.y > enemy.startY + 50) {
+                enemy.setVelocityY(-enemy.body.velocity.y)
+            }
+        }
+
+        if (!enemy.startX) {
+            enemy.startX = enemy.x
+        }
+        if (!enemy.startY) {
+            enemy.startY = enemy.y
+        }
+    }
+
+    checkFallDeath() {
+        if (this.player.y > this.cameras.main.height + 100) {
+            this.gameOver()
+        }
+    }
+
+    checkPlayerBounds() {
+        if (this.player.x < 0) {
+            this.player.setX(0)
+            this.player.setVelocityX(0)
+        }
+    }
+
+    collectItem(player, collectible) {
+        // 防止重复收集
+        if (!collectible.active || collectible.isCollecting) return
+        
+        collectible.isCollecting = true
+        collectible.disableBody(true, false)  // 禁用碰撞但保留显示
+        
+        const itemType = collectible.texture.key
+
+        switch (itemType) {
+            case 'item_invite':
+                this.score += 100
+                this.showFloatingText(collectible.x, collectible.y, '+100 ✉️', '#00d9ff')
+                break
+            case 'item_coin':
+                this.score += 50
+                this.showFloatingText(collectible.x, collectible.y, '+50 💰', '#fbbf24')
+                break
+            case 'item_health':
+                if (this.health < 3) {
+                    this.health++
+                    this.updateHeartsDisplay()
+                    this.showFloatingText(collectible.x, collectible.y, '+1 ❤️', '#ec4899')
+                } else {
+                    this.showFloatingText(collectible.x, collectible.y, '血量已满', '#94a3b8')
+                }
+                break
+            case 'item_speed':
+                this.dashCooldown = 0
+                // 立即更新 UI 显示
+                this.dashText.setText('冲刺：就绪')
+                this.dashText.setColor('#22c55e')
+                this.showFloatingText(collectible.x, collectible.y, '⚡ 冲刺就绪!', '#22c55e')
+                break
+        }
+
+        this.scoreText.setText(`分数：${this.score}`)
+
+        this.tweens.add({
+            targets: collectible,
+            alpha: 0,
+            scale: 1.5,
+            duration: 200,
+            onComplete: () => collectible.destroy()
+        })
+    }
+
+    showFloatingText(x, y, text, color) {
+        const floatText = this.add.text(x, y, text, {
+            fontSize: '24px',
+            fontFamily: 'Arial',
+            color: color,
+            fontStyle: 'bold',
+            stroke: '#000000',
+            strokeThickness: 3
+        }).setOrigin(0.5)
+
+        this.tweens.add({
+            targets: floatText,
+            y: y - 60,
+            alpha: 0,
+            duration: 1200,
+            ease: 'Power2',
+            onComplete: () => floatText.destroy()
+        })
+    }
+
+    hitEnemy(player, enemy) {
+        if (this.isInvincible || this.isHurt) return
+
+        this.health--
+        this.updateHeartsDisplay()
+
+        this.showHurtState()
+
+        const knockbackDirection = player.x < enemy.x ? -1 : 1
+        player.setVelocityX(knockbackDirection * 300)
+        player.setVelocityY(-250)
+
+        this.time.delayedCall(1500, () => {
+            this.isInvincible = false
+        })
+
+        if (this.health <= 0) {
+            this.time.delayedCall(500, () => {
+                this.gameOver()
+            })
+        }
+    }
+
+    hitByBullet(player, bullet) {
+        if (this.isInvincible) {
+            bullet.destroy()
+            return
+        }
+
+        bullet.destroy()
+
+        this.health--
+        this.updateHeartsDisplay()
+
+        this.showHurtState()
+
+        const knockbackDirection = player.x < bullet.x ? -1 : 1
+        player.setVelocityX(knockbackDirection * 200)
+        player.setVelocityY(-150)
+
+        this.showFloatingText(player.x, player.y - 30, '💥 -1 ❤️', '#ef4444')
+
+        this.time.delayedCall(1500, () => {
+            this.isInvincible = false
+        })
+
+        if (this.health <= 0) {
+            this.time.delayedCall(500, () => {
+                this.gameOver()
+            })
+        }
+    }
+
+    updateHeartsDisplay() {
+        this.hearts.forEach((heart, index) => {
+            if (index < this.health) {
+                heart.setTexture('heart_full')
+            } else {
+                heart.setTexture('heart_empty')
+            }
+        })
+    }
+
+    reachGoal(player, goal) {
+        if (this.gameWon) return
+
+        this.showVictoryState()
+
+        this.time.delayedCall(2000, () => {
+            this.scene.start('GameOverScene', {
+                won: true,
+                score: this.score,
+                health: this.health
+            })
+        })
+    }
+
+    gameOver() {
+        this.scene.start('GameOverScene', {
+            won: false,
+            score: this.score,
+            health: this.health
+        })
+    }
+}
+
+class GameOverScene extends Phaser.Scene {
+    constructor() {
+        super({ key: 'GameOverScene' })
+    }
+
+    init(data) {
+        this.gameData = data
+    }
+
+    create() {
+        const width = this.cameras.main.width
+        const height = this.cameras.main.height
+
+        this.createBackground(width, height)
+        this.createResultTitle(width)
+        this.createScoreDisplay(width, height)
+        this.createButtons(width, height)
+
+        this.cameras.main.fadeIn(500)
+    }
+
+    createBackground(width, height) {
+        const graphics = this.add.graphics()
+
+        if (this.gameData.won) {
+            graphics.fillStyle(0x064e3b, 0.95)
+        } else {
+            graphics.fillStyle(0x7f1d1d, 0.95)
+        }
+        graphics.fillRect(0, 0, width, height)
+
+        for (let i = 0; i < 50; i++) {
+            const x = Phaser.Math.Between(0, width)
+            const y = Phaser.Math.Between(0, height)
+            const size = Phaser.Math.FloatBetween(2, 4)
+            const alpha = Phaser.Math.FloatBetween(0.3, 0.7)
+
+            graphics.fillStyle(this.gameData.won ? 0xfbbf24 : 0xffffff, alpha)
+            graphics.fillCircle(x, y, size)
+        }
+    }
+
+    createResultTitle(width) {
+        let titleText
+        let subtitleText
+
+        if (this.gameData.won) {
+            titleText = '🎉 恭喜通关！🎉'
+            subtitleText = '你成功拿到了心仪的 OFFER！'
+
+            this.add.text(width / 2, 150, titleText, {
+                fontSize: '56px',
+                fontFamily: 'Arial',
+                color: '#fbbf24',
+                fontStyle: 'bold',
+                stroke: '#000000',
+                strokeThickness: 6,
+                shadow: {
+                    offsetX: 3,
+                    offsetY: 3,
+                    color: '#000000',
+                    blur: 5,
+                    fill: true
+                }
+            }).setOrigin(0.5)
+        } else {
+            titleText = '💔 游戏结束 💔'
+            subtitleText = '别灰心，下次一定能成功！'
+
+            this.add.text(width / 2, 150, titleText, {
+                fontSize: '56px',
+                fontFamily: 'Arial',
+                color: '#ef4444',
+                fontStyle: 'bold',
+                stroke: '#000000',
+                strokeThickness: 6,
+                shadow: {
+                    offsetX: 3,
+                    offsetY: 3,
+                    color: '#000000',
+                    blur: 5,
+                    fill: true
+                }
+            }).setOrigin(0.5)
+        }
+
+        this.add.text(width / 2, 220, subtitleText, {
+            fontSize: '24px',
+            fontFamily: 'Arial',
+            color: '#ffffff'
+        }).setOrigin(0.5)
+
+        if (this.gameData.won) {
+            const trophy = this.add.text(width / 2, 300, '🏆', {
+                fontSize: '80px'
+            }).setOrigin(0.5)
+
+            this.tweens.add({
+                targets: trophy,
+                scaleX: 1.15,
+                scaleY: 1.15,
+                duration: 600,
+                yoyo: true,
+                repeat: -1,
+                ease: 'Sine.easeInOut'
+            })
+        }
+    }
+
+    createScoreDisplay(width, height) {
+        const startY = this.gameData.won ? 400 : 320
+
+        const scoreInfo = [
+            { label: '最终得分', value: this.gameData.score, icon: '📊', color: '#fbbf24' },
+            { label: '剩余血量', value: `${this.gameData.health} ❤️`, icon: '❤️', color: '#ec4899' },
+            { label: '通关奖励', value: this.gameData.won ? '+500' : '+0', icon: '🎯', color: '#00d9ff' },
+            {
+                label: '评价',
+                value: this.getRating(),
+                icon: this.gameData.won ? '⭐' : '💪',
+                color: this.gameData.won ? '#fbbf24' : '#94a3b8'
+            }
+        ]
+
+        scoreInfo.forEach((info, index) => {
+            const y = startY + index * 50
+
+            const bgGraphics = this.add.graphics()
+            bgGraphics.fillStyle(0x000000, 0.3)
+            bgGraphics.fillRoundedRect(width / 2 - 200, y - 18, 400, 40, 10)
+
+            this.add.text(width / 2 - 180, y, `${info.icon} ${info.label}:`, {
+                fontSize: '22px',
+                fontFamily: 'Arial',
+                color: '#94a3b8'
+            }).setOrigin(0, 0.5)
+
+            this.add.text(width / 2 + 180, y, info.value, {
+                fontSize: '24px',
+                fontFamily: 'Arial',
+                color: info.color,
+                fontStyle: 'bold'
+            }).setOrigin(1, 0.5)
+        })
+    }
+
+    getRating() {
+        const score = this.gameData.score
+
+        if (!this.gameData.won) return '继续努力！'
+        if (this.gameData.health === 3 && score >= 1200) return '⭐⭐⭐ 完美通关!'
+        if (score >= 1000) return '⭐⭐ 表现优秀!'
+        return '⭐ 成功通关!'
+    }
+
+    createButtons(width, height) {
+        const buttonY = height - 140
+
+        // 再玩一次按钮
+        const restartBg = this.add.graphics()
+        restartBg.fillStyle(0x00d9ff, 1)
+        restartBg.fillRoundedRect(width / 2 - 130, buttonY - 28, 260, 56, 12)
+        restartBg.setDepth(100)
+
+        const restartText = this.add.text(width / 2, buttonY, '🔄 再玩一次', {
+            fontSize: '28px',
+            fontFamily: 'Arial',
+            color: '#ffffff',
+            fontStyle: 'bold'
+        }).setOrigin(0.5)
+        restartText.setDepth(101)
+
+        const restartZone = this.add.zone(width / 2, buttonY, 260, 56)
+        restartZone.setInteractive({ useHandCursor: true })
+        restartZone.setDepth(102)
+
+        let isRestartHovered = false
+
+        restartZone.on('pointerover', () => {
+            if (!isRestartHovered) {
+                isRestartHovered = true
+                restartBg.clear()
+                restartBg.fillStyle(0xec4899, 1)
+                restartBg.fillRoundedRect(width / 2 - 130, buttonY - 28, 260, 56, 12)
+                restartBg.setDepth(100)
+
+                this.tweens.add({
+                    targets: restartText,
+                    scaleX: 1.05,
+                    scaleY: 1.05,
+                    duration: 100,
+                    ease: 'Sine.easeOut'
+                })
+            }
+        })
+
+        restartZone.on('pointerout', () => {
+            isRestartHovered = false
+            restartBg.clear()
+            restartBg.fillStyle(0x00d9ff, 1)
+            restartBg.fillRoundedRect(width / 2 - 130, buttonY - 28, 260, 56, 12)
+            restartBg.setDepth(100)
+
+            this.tweens.add({
+                targets: restartText,
+                scaleX: 1,
+                scaleY: 1,
+                duration: 100,
+                ease: 'Sine.easeOut'
+            })
+        })
+
+        restartZone.on('pointerdown', () => {
+            this.cameras.main.fade(500, 0, 0, 0)
+            this.time.delayedCall(500, () => {
+                // 重新启动游戏：先停止 GameOverScene，再启动 GameScene
+                this.scene.stop('GameOverScene')
+                this.scene.start('GameScene')
+            })
+        })
+
+        // 返回主菜单按钮
+        const menuY = buttonY + 70
+
+        const menuBg = this.add.graphics()
+        menuBg.fillStyle(0x64748b, 1)
+        menuBg.fillRoundedRect(width / 2 - 100, menuY - 22, 200, 44, 10)
+        menuBg.setDepth(100)
+
+        const menuText = this.add.text(width / 2, menuY, '🏠 返回主菜单', {
+            fontSize: '22px',
+            fontFamily: 'Arial',
+            color: '#ffffff'
+        }).setOrigin(0.5)
+        menuText.setDepth(101)
+
+        const menuZone = this.add.zone(width / 2, menuY, 200, 44)
+        menuZone.setInteractive({ useHandCursor: true })
+        menuZone.setDepth(102)
+
+        let isMenuHovered = false
+
+        menuZone.on('pointerover', () => {
+            if (!isMenuHovered) {
+                isMenuHovered = true
+                menuBg.clear()
+                menuBg.fillStyle(0x475569, 1)
+                menuBg.fillRoundedRect(width / 2 - 100, menuY - 22, 200, 44, 10)
+                menuBg.setDepth(100)
+
+                this.tweens.add({
+                    targets: menuText,
+                    scaleX: 1.05,
+                    scaleY: 1.05,
+                    duration: 100,
+                    ease: 'Sine.easeOut'
+                })
+            }
+        })
+
+        menuZone.on('pointerout', () => {
+            isMenuHovered = false
+            menuBg.clear()
+            menuBg.fillStyle(0x64748b, 1)
+            menuBg.fillRoundedRect(width / 2 - 100, menuY - 22, 200, 44, 10)
+            menuBg.setDepth(100)
+        })
+
+        menuZone.on('pointerdown', () => {
+            this.cameras.main.fade(500, 0, 0, 0)
+            this.time.delayedCall(500, () => {
+                this.scene.start('MenuScene')
+            })
+        })
+    }
+}
+
+const config = {
+    type: Phaser.AUTO,
+    width: 1024,
+    height: 768,
+    parent: 'game-container',
+    backgroundColor: '#1a1a2e',
+    physics: {
+        default: 'arcade',
+        arcade: {
+            gravity: { y: 1000 },
+            debug: false
+        }
+    },
+    scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+    },
+    scene: [BootScene, MenuScene, GameScene, GameOverScene]
+}
+
+const game = new Phaser.Game(config)
+
+    } catch (error) {
+        console.error('游戏初始化失败:', error);
+        const loading = document.getElementById('loading');
+        if (loading) {
+            loading.className = 'error';
+            loading.innerHTML = `❌ 游戏初始化失败<br><br>${error.message}<br><br>请确保网络连接正常，或按 F12 查看控制台详情`;
+        }
+    }
+}
+    </script>
+</body>
+</html>
